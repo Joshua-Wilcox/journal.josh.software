@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --app-font-scale: 1;
+}
+
+html[data-font-size="sm"] {
+  font-size: 14px;
+}
+html[data-font-size="md"] {
+  font-size: 16px;
+}
+html[data-font-size="lg"] {
+  font-size: 18px;
+}
+html[data-font-size="xl"] {
+  font-size: 20px;
+}
+
+/* High contrast accessibility mode */
+html[data-contrast="high"] body {
+  background-color: #ffffff;
+  color: #000000;
+}
+html.dark[data-contrast="high"] body {
+  background-color: #000000;
+  color: #ffffff;
+}
+html[data-contrast="high"] .hc-card {
+  border-width: 2px !important;
+  border-color: #0f172a !important;
+}
+html.dark[data-contrast="high"] .hc-card {
+  border-width: 2px !important;
+  border-color: #f8fafc !important;
+}
+
+/* Safe area padding for installed iOS/Android PWAs */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
