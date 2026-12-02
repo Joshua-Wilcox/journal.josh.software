@@ -223,9 +223,12 @@ describe('Remote Streamable HTTP MCP Server & OAuth 2.1 + PKCE flow', () => {
     const chatgptRedirect = 'https://chatgpt.com/connector_platform_oauth_redirect';
     const resource = 'https://journal.josh.software/mcp';
 
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url === chatgptClientId) {
+        expect(init?.redirect).toBe('manual');
+        const headers = new Headers(init?.headers);
+        expect(headers.get('user-agent')).toContain('journal-josh-software-oauth');
         return new Response(
           JSON.stringify({
             client_id: chatgptClientId,
@@ -368,6 +371,14 @@ describe('Remote Streamable HTTP MCP Server & OAuth 2.1 + PKCE flow', () => {
     );
     expect(ssrfRes.status).toBe(400);
     expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Redirecting CIMD URL (302) is rejected without following redirects
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: 'https://evil.example/client.json' } }));
+    const redirectCimdRes = await req(
+      `/oauth/authorize?client_id=${encodeURIComponent('https://redirect.example.com/client.json')}&redirect_uri=https://redirect.example.com/cb&response_type=code&code_challenge=abc&code_challenge_method=S256`
+    );
+    expect(redirectCimdRes.status).toBe(400);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     // Confidential DCR with client_secret_basic & loopback redirect URI
     const reg = (await req('/oauth/register', {
