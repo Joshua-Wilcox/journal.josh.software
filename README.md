@@ -38,23 +38,51 @@ pnpm typecheck
 pnpm build
 ```
 
-## Deploying to Cloudflare (Free Tier)
+## Automatic deployment
 
-1. Create D1 database and R2 bucket:
+| Git branch | URL | Worker | D1 database | R2 bucket |
+| --- | --- | --- | --- | --- |
+| `main` | https://journal.josh.software | `journal-josh-software` | `journal-db` | `journal-media` |
+| `development` | https://journaldev.josh.software | `journal-josh-software-development` | `journal-dev-db` | `journal-dev-media` |
 
-```bash
-npx wrangler d1 create journal-db
-npx wrangler r2 bucket create journal-media
-```
+Push changes to `development` to test them on the development site. Merge
+`development` into `main` to release them to the production site. Each push
+automatically runs type checking, tests, a Vite build, D1 migrations, and a
+deployment through Cloudflare Workers Builds. Failed checks stop deployment.
+The environments have separate accounts, journal entries, and media.
 
-2. Put the returned `database_id` into `wrangler.jsonc` and set `APP_URL` (e.g., `https://journal.josh.software`).
-3. Optional: configure Web Push VAPID secrets (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) via `wrangler secret put`.
-4. Apply migrations and deploy:
+GitHub Actions also checks pull requests and pushes against both build
+configurations. No Cloudflare credentials are stored in GitHub: Cloudflare's
+native Git integration handles deployment authentication.
 
-```bash
-pnpm db:migrate:remote
-pnpm deploy
-```
+Workers Builds settings live in the Cloudflare dashboard under each Worker's
+**Settings > Builds**; runtime bindings and custom domains live in
+`wrangler.jsonc`. Use these settings when recreating the connections:
+
+| Setting | Production Worker | Development Worker |
+| --- | --- | --- |
+| Repository | `Joshua-Wilcox/journal.josh.software` | `Joshua-Wilcox/journal.josh.software` |
+| Production branch | `main` | `development` |
+| Build command | `pnpm run typecheck && pnpm test && pnpm run build` | `pnpm run typecheck && pnpm test && pnpm run build:development` |
+| Deploy command | `pnpm run db:migrate:remote && pnpm exec wrangler deploy` | `pnpm run db:migrate:development && pnpm exec wrangler deploy` |
+| Root directory | `/` | `/` |
+| Preview builds | Disabled | Disabled |
+| Node.js version (`NODE_VERSION`) | `22` | `22` |
+
+Use Node.js 22 (also specified in `.node-version`) and the pnpm version pinned
+in `package.json`. The Vite plugin selects development at **build time** using
+`CLOUDFLARE_ENV=development`; Wrangler then deploys the generated configuration.
+Migration commands explicitly select the source configuration and database so
+they do not depend on the previous build's environment.
+
+For manual deployments, `pnpm deploy` deploys production and
+`pnpm deploy:development` deploys development, including migrations. `pnpm dev`
+and `pnpm db:migrate:local` use local development storage.
+
+Optional Web Push secrets (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and
+`VAPID_SUBJECT`) must be configured separately for each Worker using
+`wrangler secret put`; add `--env development` for the development Worker.
+Secrets are not copied between environments.
 
 ## Connecting an MCP Client
 

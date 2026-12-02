@@ -2,17 +2,21 @@
   "name": "journal-josh-software",
   "private": true,
   "version": "1.0.0",
+  "packageManager": "pnpm@10.11.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "dev:worker": "wrangler dev",
+    "dev": "CLOUDFLARE_ENV=development vite",
+    "dev:worker": "wrangler dev --env development",
     "build": "vite build",
+    "build:development": "CLOUDFLARE_ENV=development vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:migrate:local": "wrangler d1 migrations apply journal-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply journal-db --remote",
-    "deploy": "vite build && wrangler deploy"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --env development --config wrangler.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc",
+    "db:migrate:development": "wrangler d1 migrations apply DB --remote --env development --config wrangler.jsonc",
+    "deploy": "npm run build && npm run db:migrate:remote && wrangler deploy",
+    "deploy:development": "npm run build:development && npm run db:migrate:development && wrangler deploy"
   },
   "dependencies": {
     "hono": "^4.7.4",

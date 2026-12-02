@@ -1,38 +1,71 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "journal-josh-software",
-  "main": "./src/worker/index.ts",
-  "compatibility_date": "2026-03-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "not_found_handling": "single-page-application",
-    "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*",
-      "/mcp",
-      "/mcp/*",
-      "/.well-known/*",
-      "/oauth/*"
-    ]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "journal-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "journal-media"
-    }
-  ],
-  "triggers": {
-    "crons": ["*/15 * * * *"]
-  },
-  "vars": {
-    "APP_NAME": "Daylio Cloud Journal"
-  }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "journal-josh-software",
+	"routes": [
+		{ "pattern": "journal.josh.software", "custom_domain": true }
+	],
+	"main": "./src/worker/index.ts",
+	"compatibility_date": "2026-03-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"not_found_handling": "single-page-application",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*",
+			"/mcp",
+			"/mcp/*",
+			"/.well-known/*",
+			"/oauth/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "journal-db",
+			"database_id": "0bd73597-7e98-4188-990a-4bfa4be5ae59",
+			"migrations_dir": "migrations",
+			"remote": true
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "journal-media",
+			"remote": true
+		}
+	],
+	"triggers": {
+		"crons": [
+			"*/15 * * * *"
+		]
+	},
+	"vars": {
+		"APP_NAME": "Daylio Cloud Journal",
+		"APP_URL": "https://journal.josh.software"
+	},
+	"env": {
+		"development": {
+			"name": "journal-josh-software-development",
+			"routes": [
+				{ "pattern": "journaldev.josh.software", "custom_domain": true }
+			],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "journal-dev-db",
+					"database_id": "60512bb6-fbef-42ae-9487-0f6fde98f9aa",
+					"migrations_dir": "migrations"
+				}
+			],
+			"r2_buckets": [
+				{ "binding": "MEDIA", "bucket_name": "journal-dev-media" }
+			],
+			"vars": {
+				"APP_NAME": "Daylio Cloud Journal (Development)",
+				"APP_URL": "https://journaldev.josh.software"
+			}
+		}
+	}
 }
