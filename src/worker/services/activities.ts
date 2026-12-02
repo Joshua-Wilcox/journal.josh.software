@@ -201,7 +201,7 @@ export async function updateActivity(
     )
     .run();
 
-  // Keep linked activity-based goal titles in sync (Daylio KB: renaming an activity renames its linked goal)
+  // Keep linked activity-based goal titles in sync when renaming an activity
   if (patch.name !== undefined) {
     await db
       .prepare(`UPDATE goals SET title = ?, icon = COALESCE(?, icon) WHERE user_id = ? AND kind = 'activity' AND activity_id = ?`)

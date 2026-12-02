@@ -1,6 +1,6 @@
-# journal.josh.software — Daylio Cloud PWA + Remote MCP
+# journal.josh.software
 
-A multi-user, Cloudflare-native installable Web & Mobile PWA implementing Daylio's knowledge-base feature set, paired with a full read/write/analytics **Remote Streamable HTTP MCP Server** (`/mcp`).
+A multi-user, Cloudflare-native installable Web & Mobile PWA for daily mood, activity, note, and goal journaling, paired with a read/write/analytics **Remote Streamable HTTP MCP Server** (`/mcp`).
 
 ## Stack (All-in-One Cloudflare Free Tier)
 
@@ -11,16 +11,16 @@ A multi-user, Cloudflare-native installable Web & Mobile PWA implementing Daylio
 - **Optional Audio Transcription:** Cloudflare Workers AI (`@cf/openai/whisper`) when an `AI` binding is enabled
 - **Remote MCP:** Streamable HTTP (`POST /mcp`) with OAuth 2.1 + PKCE + Dynamic Client Registration (`/.well-known/oauth-protected-resource`) and scoped Personal API Tokens (`jnl_...`)
 
-## Implemented Daylio Knowledge-Base Features
+## Implemented Features
 
 - **Moods:** 5 default mood categories (levels 1–5), unlimited custom sub-moods, tier reassignment, archiving, deleting (reassigning entries to category default), replacing/merging moods, emoji styles, and curated + custom color palettes.
-- **Activities & Groups:** Collapsible activity groups, 65+ Lucide icons, custom activities, archiving, merging, and automatic syncing with linked activity goals.
-- **Entries, Notes & Templates:** Fast 2-tap check-in, backdating date & time, Quick Note + Full Note with markdown formatting toolbar, built-in Daylio writing templates (*Gratitude Entry*, *Idea*, *To-Do List*, *Night Brain Dump*) + custom templates, and IndexedDB offline entry queue with automatic reconnect sync.
-- **Photos & Voice Memos:** Up to 9 photos per entry, camera/library picker, dedicated **Photo Gallery** (`More > Photo Gallery`) with "Show Entry" jump, and in-browser voice memo recording with optional transcription.
+- **Activities & Groups:** Collapsible activity groups, customizable icons, custom activities, archiving, merging, and automatic syncing with linked activity goals.
+- **Entries, Notes & Templates:** Fast check-in, backdating date & time, Quick Note + Full Note with markdown formatting toolbar, built-in writing templates (*Gratitude Entry*, *Idea*, *To-Do List*, *Night Brain Dump*) + custom templates, and IndexedDB offline entry queue with automatic reconnect sync.
+- **Photos & Voice Memos:** Up to 9 photos per entry, camera/library picker, dedicated **Photo Gallery** (`More > Photo Gallery`) with entry jump, and in-browser voice memo recording with optional transcription.
 - **Goals, Habits & Achievements:** Challenge goals & Activity-linked goals (with historical backfill when backdated), daily (specific weekdays), weekly, and monthly repetition, top-of-Entries quick-tick bar, Level (never drops), Current & Longest Streaks, 1-week & 4-week success rates with trend deltas, per-goal reminders, archive/restore, and milestone achievements.
 - **Calendar, Search & Statistics:** Monthly mood calendar (respects Monday/Sunday/Saturday week start), full-text search across notes & transcripts + multi-criteria filters, Mood Chart, clickable Mood Count (with per-mood detail stats), Activity-to-Mood Correlations & co-occurring activities, Day-of-Week averages, and **Year in Pixels** with PNG image export.
 - **Accessibility & Localization:** Light/Dark/System mode, Font Size (SM/MD/LG/XL), High Contrast mode, Colorblind-safe (Okabe-Ito) palette, multi-language UI (`en`, `es`, `fr`, `de`, `cs`), 12h/24h time format, and configurable start of week.
-- **Security & Portability:** Multi-user accounts (PBKDF2-SHA256), multi-device session management, 4–6 digit PIN lock with auto-lock timer, WebAuthn biometric passkey unlock, PDF export (period selector, Show Counts table, Include Photos toggle), Daylio CSV export & import, full JSON Backup & Restore, Clear All Data, and Delete Account.
+- **Security & Portability:** Multi-user accounts (PBKDF2-SHA256), multi-device session management, 4–6 digit PIN lock with auto-lock timer, WebAuthn biometric passkey unlock, PDF export (period selector, Show Counts table, Include Photos toggle), CSV export & import, full JSON Backup & Restore, Clear All Data, and Delete Account.
 
 ## Local Development
 
@@ -93,7 +93,7 @@ Connect to `https://journal.josh.software/mcp` using either:
 ```json
 {
   "mcpServers": {
-    "daylio-journal": {
+    "journal": {
       "url": "https://journal.josh.software/mcp",
       "headers": {
         "Authorization": "Bearer jnl_your_token_here"

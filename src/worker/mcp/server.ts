@@ -14,7 +14,7 @@ import { createTemplate, listTemplates } from '../services/templates';
 import { createEntry, deleteEntry, getEntry, listEntries, updateEntry } from '../services/entries';
 import { createGoal, listGoalsWithStats, toggleGoalCompletion } from '../services/goals';
 import { getAnalyticsSummary, getMoodDetailStats, getYearInPixels } from '../services/analytics';
-import { exportEntriesCsv, importDaylioCsv } from '../services/portability';
+import { exportEntriesCsv, importEntriesCsv } from '../services/portability';
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -130,7 +130,7 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'log_entry',
     description:
-      'Log a new Daylio-style journal entry with mood (by moodId or moodName), activities (by IDs or names), optional date/time, note title, and markdown note.',
+      'Log a new journal entry with mood (by moodId or moodName), activities (by IDs or names), optional date/time, note title, and markdown note.',
     requiredScope: 'write',
     inputSchema: {
       type: 'object',
@@ -286,7 +286,7 @@ const TOOLS: McpToolDef[] = [
   },
   {
     name: 'export_entries_csv',
-    description: 'Export journal entries as Daylio-compatible CSV.',
+    description: 'Export journal entries as CSV.',
     requiredScope: 'read',
     inputSchema: {
       type: 'object',
@@ -294,8 +294,8 @@ const TOOLS: McpToolDef[] = [
     },
   },
   {
-    name: 'import_daylio_csv',
-    description: 'Import entries from a Daylio CSV export string (auto-creates missing moods and activities).',
+    name: 'import_entries_csv',
+    description: 'Import entries from a CSV export string (auto-creates missing moods and activities).',
     requiredScope: 'write',
     inputSchema: {
       type: 'object',
@@ -341,7 +341,7 @@ const RESOURCES = [
 const PROMPTS = [
   {
     name: 'evening_checkin',
-    description: 'Guided 3-question evening check-in that helps the user reflect and logs a Daylio entry.',
+    description: 'Guided 3-question evening check-in that helps the user reflect and logs a journal entry.',
     arguments: [{ name: 'focus', description: 'Optional area to focus on (e.g., work, energy, gratitude)', required: false }],
   },
   {
@@ -589,8 +589,8 @@ async function executeTool(
         }),
       };
 
-    case 'import_daylio_csv':
-      return importDaylioCsv(db, userId, String(args.csv ?? ''));
+    case 'import_entries_csv':
+      return importEntriesCsv(db, userId, String(args.csv ?? ''));
 
     default:
       throw new Error(`Unhandled tool: ${name}`);
@@ -642,7 +642,7 @@ function getPromptMessages(name: string, args: Record<string, string> = {}) {
             role: 'user',
             content: {
               type: 'text',
-              text: `Guide me through a quick Daylio-style evening check-in${args.focus ? ` focusing on ${args.focus}` : ''}. First read journal://config/moods and journal://config/activities so you know my exact moods and tags. Ask me 2-3 brief questions, then propose and log the entry using log_entry once I confirm.`,
+              text: `Guide me through a quick evening check-in${args.focus ? ` focusing on ${args.focus}` : ''}. First read journal://config/moods and journal://config/activities so you know my exact moods and tags. Ask me 2-3 brief questions, then propose and log the entry using log_entry once I confirm.`,
             },
           },
         ],

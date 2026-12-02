@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { createTestHarness } from './helpers/mockEnv';
 
-describe('Daylio CSV import/export, Full JSON Backup/Restore, Clear Data & Delete Account', () => {
-  it('imports official Daylio CSV (with 12h time, multiline notes, custom moods/activities) and exports round-trip CSV', async () => {
+describe('CSV import/export, Full JSON Backup/Restore, Clear Data & Delete Account', () => {
+  it('imports CSV (with 12h time, multiline notes, custom moods/activities) and exports round-trip CSV', async () => {
     const { req, registerAndGetCookie } = createTestHarness();
     const { cookie } = await registerAndGetCookie('csv@example.com');
 
-    const daylioCsv = [
+    const sampleCsv = [
       'full_date,date,weekday,time,mood,activities,note_title,note',
       '2026-10-15,Oct 15,Thursday,8:30 PM,Ecstatic,"Exercise | Reading | Cold Plunge",Great evening,"Line one\nLine two with ""quotes"""',
       '2026-10-16,Oct 16,Friday,09:15,Meh,Work | Coffee,,Quick check-in',
     ].join('\n');
 
-    const impRes = await req('/api/import/daylio-csv', {
+    const impRes = await req('/api/import/csv', {
       method: 'POST',
       headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csv: daylioCsv }),
+      body: JSON.stringify({ csv: sampleCsv }),
     });
     expect(impRes.status).toBe(200);
     const imp = (await impRes.json()) as any;
@@ -25,10 +25,10 @@ describe('Daylio CSV import/export, Full JSON Backup/Restore, Clear Data & Delet
 
     // Re-importing same CSV skips duplicates cleanly
     const impDup = (
-      await req('/api/import/daylio-csv', {
+      await req('/api/import/csv', {
         method: 'POST',
         headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csv: daylioCsv }),
+        body: JSON.stringify({ csv: sampleCsv }),
       }).then((r) => r.json())
     ) as any;
     expect(impDup.importedCount).toBe(0);

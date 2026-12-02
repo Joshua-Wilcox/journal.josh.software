@@ -114,7 +114,7 @@ describe('Remote Streamable HTTP MCP Server & OAuth 2.1 + PKCE flow', () => {
         entryDate: '2026-12-01',
         entryTime: '17:45',
         noteTitle: 'Shipped MCP Journal',
-        noteMarkdown: 'Built full Daylio clone on Cloudflare with remote MCP.',
+        noteMarkdown: 'Built full cloud journal on Cloudflare with remote MCP.',
       },
     });
     expect(logged.result.isError).toBeUndefined();

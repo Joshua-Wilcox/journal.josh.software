@@ -72,7 +72,7 @@ export async function updateMood(
     .first<MoodRow>();
   if (!current) return null;
 
-  // Default moods cannot be archived or moved to another tier (per Daylio rules)
+  // Default moods cannot be archived or moved to another tier
   const nextTier = current.is_default ? current.tier : (patch.tier ?? current.tier);
   const nextArchived = current.is_default
     ? null
@@ -103,8 +103,7 @@ export async function updateMood(
 }
 
 /**
- * Deletes a custom mood. All entries using it are reassigned to the default mood in its category,
- * matching Daylio's documented behavior.
+ * Deletes a custom mood. All entries using it are reassigned to the default mood in its category.
  */
 export async function deleteMood(db: D1Database, userId: string, moodId: string): Promise<{ reassignedCount: number }> {
   const mood = await db

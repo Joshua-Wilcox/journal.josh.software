@@ -42,7 +42,7 @@
 		]
 	},
 	"vars": {
-		"APP_NAME": "Daylio Cloud Journal",
+		"APP_NAME": "Journal",
 		"APP_URL": "https://journal.josh.software"
 	},
 	"env": {
@@ -63,7 +63,7 @@
 				{ "binding": "MEDIA", "bucket_name": "journal-dev-media" }
 			],
 			"vars": {
-				"APP_NAME": "Daylio Cloud Journal (Development)",
+				"APP_NAME": "Journal (Development)",
 				"APP_URL": "https://journaldev.josh.software"
 			}
 		}
