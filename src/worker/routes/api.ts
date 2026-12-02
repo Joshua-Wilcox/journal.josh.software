@@ -10,10 +10,12 @@ import {
   getUserProfile,
   hasScope,
   listApiTokens,
+  listOAuthConnections,
   listPasskeys,
   loginUser,
   registerUser,
   resolveAuth,
+  revokeOAuthConnection,
   savePasskeyCredential,
   setPinLock,
   verifyPinLock,
@@ -284,6 +286,24 @@ export function createApiRouter(): Hono<{ Bindings: Env; Variables: ApiVars }> {
     await c.env.DB.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?')
       .bind(c.req.param('id'), auth.userId)
       .run();
+    return c.json({ ok: true });
+  });
+
+  // ---------- Connected OAuth Apps ----------
+  api.get('/oauth/connections', async (c) => {
+    const auth = c.get('auth');
+    if (!requireScope(auth, 'admin')) return c.json({ error: 'Forbidden' }, 403);
+    const connections = await listOAuthConnections(c.env.DB, auth.userId);
+    return c.json({ connections });
+  });
+
+  api.delete('/oauth/connections', async (c) => {
+    const auth = c.get('auth');
+    if (!requireScope(auth, 'admin')) return c.json({ error: 'Forbidden' }, 403);
+    const body = await c.req.json().catch(() => ({}));
+    const clientId = c.req.query('clientId') || (typeof body.clientId === 'string' ? body.clientId : '');
+    if (!clientId) return c.json({ error: 'clientId is required' }, 400);
+    await revokeOAuthConnection(c.env.DB, auth.userId, clientId);
     return c.json({ ok: true });
   });
 

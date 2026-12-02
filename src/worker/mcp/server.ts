@@ -1,7 +1,8 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { MoodTier, ScopeName } from '@shared/types';
 import type { Env } from '../env';
-import { hasScope, resolveAuth, type AuthContext } from '../auth';
+import { getUserProfile, hasScope, resolveAuth, type AuthContext } from '../auth';
+import { getOrigin, isAllowedResource } from '../oauth';
 import { createMood, listMoods, replaceMood, updateMood } from '../services/moods';
 import {
   createActivity,
@@ -23,20 +24,96 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-const PROTOCOL_VERSION = '2025-03-26';
+const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
+const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-11-25', '2025-06-18', '2025-03-26']);
+
+class InsufficientScopeError extends Error {
+  requiredScope: ScopeName;
+  constructor(requiredScope: ScopeName, message: string) {
+    super(message);
+    this.requiredScope = requiredScope;
+  }
+}
+
+interface McpToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
 
 interface McpToolDef {
   name: string;
   description: string;
   requiredScope: ScopeName;
   inputSchema: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
+  annotations?: McpToolAnnotations;
+  securitySchemes?: Array<{ type: 'oauth2'; scopes: string[] }>;
+  _meta?: Record<string, unknown>;
 }
 
+const READ_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const WRITE_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+};
+
+const DESTRUCTIVE_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  openWorldHint: false,
+};
+
 const TOOLS: McpToolDef[] = [
+  {
+    name: 'get_profile',
+    description:
+      'Return the authenticated Journal user profile represented by this request. The opaque id uniquely identifies the account and remains stable across token refresh and reconnection.',
+    requiredScope: 'read',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+    outputSchema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          minLength: 1,
+          pattern: '\\S',
+          description: 'Stable opaque account identifier.',
+        },
+        name: {
+          type: 'string',
+          description: 'Display name for the authenticated user.',
+        },
+        email: {
+          type: 'string',
+          description: 'Email address for display.',
+        },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
+    securitySchemes: [{ type: 'oauth2', scopes: ['read'] }],
+    _meta: { 'openai/profile': true },
+  },
   {
     name: 'list_moods',
     description: 'List all configured moods (5 tiers + custom sub-moods) for the authenticated user.',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { includeArchived: { type: 'boolean', default: false } },
@@ -46,6 +123,7 @@ const TOOLS: McpToolDef[] = [
     name: 'upsert_mood',
     description: 'Create a custom mood under a tier (1=Awful..5=Rad) or update an existing mood.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -62,6 +140,7 @@ const TOOLS: McpToolDef[] = [
     name: 'replace_mood',
     description: 'Merge/replace all entries using sourceMoodId into targetMoodId, optionally archiving or deleting the source.',
     requiredScope: 'write',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -76,6 +155,7 @@ const TOOLS: McpToolDef[] = [
     name: 'list_activities',
     description: 'List all activity groups and activities/tags for the authenticated user.',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { includeArchived: { type: 'boolean', default: false } },
@@ -85,6 +165,7 @@ const TOOLS: McpToolDef[] = [
     name: 'create_activity_group',
     description: 'Create a new activity group category.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { name: { type: 'string' } },
@@ -95,6 +176,7 @@ const TOOLS: McpToolDef[] = [
     name: 'upsert_activity',
     description: 'Create a new activity in a group, or update an existing activity.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -111,12 +193,14 @@ const TOOLS: McpToolDef[] = [
     name: 'list_templates',
     description: 'List writing templates available for journal entries.',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'create_template',
     description: 'Create a reusable markdown writing template.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -132,6 +216,7 @@ const TOOLS: McpToolDef[] = [
     description:
       'Log a new journal entry with mood (by moodId or moodName), activities (by IDs or names), optional date/time, note title, and markdown note.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -150,6 +235,7 @@ const TOOLS: McpToolDef[] = [
     name: 'get_entry',
     description: 'Retrieve a single journal entry by ID, including activities and attachment metadata/transcripts.',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { entryId: { type: 'string' } },
@@ -160,6 +246,7 @@ const TOOLS: McpToolDef[] = [
     name: 'update_entry',
     description: 'Update mood, activities, date/time, or notes on an existing journal entry.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -178,6 +265,7 @@ const TOOLS: McpToolDef[] = [
     name: 'delete_entry',
     description: 'Delete a journal entry and any attached media permanently.',
     requiredScope: 'write',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { entryId: { type: 'string' } },
@@ -188,6 +276,7 @@ const TOOLS: McpToolDef[] = [
     name: 'search_entries',
     description: 'Search and filter journal entries by date range, mood, mood tier, activities, full-text query, or media presence.',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -209,6 +298,7 @@ const TOOLS: McpToolDef[] = [
     name: 'list_goals',
     description: 'List all goals with live stats (level, current/longest streak, 1w & 4w success rates, completions).',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { includeArchived: { type: 'boolean', default: false } },
@@ -218,6 +308,7 @@ const TOOLS: McpToolDef[] = [
     name: 'create_goal',
     description: 'Create a challenge goal or activity-linked habit goal with daily, weekly, or monthly repetition.',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -238,6 +329,7 @@ const TOOLS: McpToolDef[] = [
     name: 'toggle_goal_completion',
     description: 'Mark or unmark a goal as completed on a given date (defaults to today).',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -253,6 +345,7 @@ const TOOLS: McpToolDef[] = [
     description:
       'Compute mood trends, mood counts, journaling streaks, day-of-week averages, activity-to-mood correlations, and achievements.',
     requiredScope: 'analytics',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -265,6 +358,7 @@ const TOOLS: McpToolDef[] = [
     name: 'get_mood_detail_stats',
     description: 'Get dedicated statistics for a single mood (frequency, monthly trend, top co-occurring activities).',
     requiredScope: 'analytics',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -279,6 +373,7 @@ const TOOLS: McpToolDef[] = [
     name: 'get_year_in_pixels',
     description: 'Get the 12x31 Year in Pixels matrix and tier summary for a specific year.',
     requiredScope: 'analytics',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { year: { type: 'integer' } },
@@ -288,6 +383,7 @@ const TOOLS: McpToolDef[] = [
     name: 'export_entries_csv',
     description: 'Export journal entries as CSV.',
     requiredScope: 'read',
+    annotations: READ_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { from: { type: 'string' }, to: { type: 'string' } },
@@ -297,6 +393,7 @@ const TOOLS: McpToolDef[] = [
     name: 'import_entries_csv',
     description: 'Import entries from a CSV export string (auto-creates missing moods and activities).',
     requiredScope: 'write',
+    annotations: WRITE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: { csv: { type: 'string' } },
@@ -370,13 +467,26 @@ async function executeTool(
   const def = TOOLS.find((t) => t.name === name);
   if (!def) throw new Error(`Unknown tool: ${name}`);
   if (!hasScope(auth, def.requiredScope)) {
-    throw new Error(`Insufficient scope: tool "${name}" requires "${def.requiredScope}" scope.`);
+    throw new InsufficientScopeError(
+      def.requiredScope,
+      `Insufficient scope: tool "${name}" requires "${def.requiredScope}" scope.`
+    );
   }
 
   const db = env.DB;
   const userId = auth.userId;
 
   switch (name) {
+    case 'get_profile': {
+      const user = await getUserProfile(db, userId);
+      if (!user) throw new Error('Authenticated user profile not found');
+      return {
+        id: user.id,
+        ...(user.displayName ? { name: user.displayName } : {}),
+        ...(user.email ? { email: user.email } : {}),
+      };
+    }
+
     case 'list_moods':
       return { moods: await listMoods(db, userId, Boolean(args.includeArchived)) };
 
@@ -599,7 +709,7 @@ async function executeTool(
 
 async function readResource(env: Env, auth: AuthContext, uri: string): Promise<{ uri: string; mimeType: string; text: string }> {
   if (!hasScope(auth, 'read')) {
-    throw new Error('Insufficient scope: reading resources requires "read" scope.');
+    throw new InsufficientScopeError('read', 'Insufficient scope: reading resources requires "read" scope.');
   }
   const db = env.DB;
   const userId = auth.userId;
@@ -700,12 +810,18 @@ async function handleJsonRpc(env: Env, auth: AuthContext, req: JsonRpcRequest) {
 
   try {
     switch (req.method) {
-      case 'initialize':
+      case 'initialize': {
+        const requestedVersion =
+          typeof req.params?.protocolVersion === 'string' ? req.params.protocolVersion : undefined;
+        const protocolVersion =
+          requestedVersion && SUPPORTED_PROTOCOL_VERSIONS.has(requestedVersion)
+            ? requestedVersion
+            : DEFAULT_PROTOCOL_VERSION;
         return {
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: PROTOCOL_VERSION,
+            protocolVersion,
             capabilities: {
               tools: { listChanged: false },
               resources: { subscribe: false, listChanged: false },
@@ -717,6 +833,7 @@ async function handleJsonRpc(env: Env, auth: AuthContext, req: JsonRpcRequest) {
             },
           },
         };
+      }
 
       case 'ping':
         return { jsonrpc: '2.0', id, result: {} };
@@ -730,6 +847,10 @@ async function handleJsonRpc(env: Env, auth: AuthContext, req: JsonRpcRequest) {
               name: t.name,
               description: t.description,
               inputSchema: t.inputSchema,
+              ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
+              ...(t.annotations ? { annotations: t.annotations } : {}),
+              ...(t.securitySchemes ? { securitySchemes: t.securitySchemes } : {}),
+              ...(t._meta ? { _meta: t._meta } : {}),
             })),
           },
         };
@@ -750,6 +871,9 @@ async function handleJsonRpc(env: Env, auth: AuthContext, req: JsonRpcRequest) {
             },
           };
         } catch (toolErr) {
+          if (toolErr instanceof InsufficientScopeError) {
+            throw toolErr;
+          }
           return {
             jsonrpc: '2.0',
             id,
@@ -787,6 +911,9 @@ async function handleJsonRpc(env: Env, auth: AuthContext, req: JsonRpcRequest) {
         };
     }
   } catch (err) {
+    if (err instanceof InsufficientScopeError) {
+      throw err;
+    }
     return {
       jsonrpc: '2.0',
       id,
@@ -801,8 +928,27 @@ async function handleJsonRpc(env: Env, auth: AuthContext, req: JsonRpcRequest) {
 export function createMcpRouter(): Hono<{ Bindings: Env }> {
   const mcp = new Hono<{ Bindings: Env }>();
 
+  const mcpCorsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, Mcp-Session-Id, MCP-Protocol-Version',
+    'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id, MCP-Protocol-Version',
+  };
+
+  const resolveMcpAuth = async (c: Context<{ Bindings: Env }>): Promise<AuthContext | null> => {
+    const auth = await resolveAuth(c);
+    if (!auth) return null;
+    if (auth.authType === 'oauth' && auth.resource) {
+      const origin = getOrigin(c.req.url, c.env);
+      if (!isAllowedResource(auth.resource, origin)) {
+        return null;
+      }
+    }
+    return auth;
+  };
+
   const unauthorizedResponse = (reqUrl: string, env: Env) => {
-    const origin = env.APP_URL ? env.APP_URL.replace(/\/$/, '') : new URL(reqUrl).origin;
+    const origin = getOrigin(reqUrl, env);
     return new Response(
       JSON.stringify({
         jsonrpc: '2.0',
@@ -815,70 +961,107 @@ export function createMcpRouter(): Hono<{ Bindings: Env }> {
       {
         status: 401,
         headers: {
+          ...mcpCorsHeaders,
           'Content-Type': 'application/json',
-          'WWW-Authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+          'WWW-Authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="read write analytics"`,
         },
       }
     );
   };
 
-  mcp.options('/', () => {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version',
-      },
-    });
-  });
+  const insufficientScopeResponse = (reqUrl: string, env: Env, err: InsufficientScopeError, id: string | number | null = null) => {
+    const origin = getOrigin(reqUrl, env);
+    const safeDesc = err.message.replace(/"/g, "'");
+    return new Response(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        error: {
+          code: -32003,
+          message: err.message,
+        },
+      }),
+      {
+        status: 403,
+        headers: {
+          ...mcpCorsHeaders,
+          'Content-Type': 'application/json',
+          'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${err.requiredScope}", resource_metadata="${origin}/.well-known/oauth-protected-resource", error_description="${safeDesc}"`,
+        },
+      }
+    );
+  };
 
-  // Streamable HTTP GET endpoint (returns server metadata / SSE capability hint)
+  mcp.options('/', () => new Response(null, { status: 204, headers: mcpCorsHeaders }));
+
+  // Streamable HTTP GET endpoint (returns 405 for SSE stream requests since server is stateless, or metadata for JSON)
   mcp.get('/', async (c) => {
-    const auth = await resolveAuth(c);
+    const auth = await resolveMcpAuth(c);
     if (!auth) return unauthorizedResponse(c.req.url, c.env);
-    return c.json({
-      name: 'journal-josh-software-mcp',
-      protocolVersion: PROTOCOL_VERSION,
-      transport: 'streamable-http',
-      tools: TOOLS.length,
-      resources: RESOURCES.length,
-      prompts: PROMPTS.length,
-    });
+    const accept = (c.req.header('Accept') || '').toLowerCase();
+    if (accept.includes('text/event-stream') && !accept.includes('application/json')) {
+      return c.body(null, 405, { ...mcpCorsHeaders, Allow: 'POST, DELETE, OPTIONS' });
+    }
+    return c.json(
+      {
+        name: 'journal-josh-software-mcp',
+        protocolVersion: DEFAULT_PROTOCOL_VERSION,
+        transport: 'streamable-http',
+        tools: TOOLS.length,
+        resources: RESOURCES.length,
+        prompts: PROMPTS.length,
+      },
+      200,
+      mcpCorsHeaders
+    );
   });
 
   mcp.delete('/', async (c) => {
-    const auth = await resolveAuth(c);
+    const auth = await resolveMcpAuth(c);
     if (!auth) return unauthorizedResponse(c.req.url, c.env);
-    return c.body(null, 204);
+    return c.body(null, 204, mcpCorsHeaders);
   });
 
   // Primary Streamable HTTP JSON-RPC endpoint (supports single and batched requests)
   mcp.post('/', async (c) => {
-    const auth = await resolveAuth(c);
+    const auth = await resolveMcpAuth(c);
     if (!auth) return unauthorizedResponse(c.req.url, c.env);
 
     const payload = await c.req.json().catch(() => null);
     if (!payload) {
-      return c.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400);
+      return c.json(
+        { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } },
+        400,
+        mcpCorsHeaders
+      );
     }
 
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
-      'MCP-Protocol-Version': PROTOCOL_VERSION,
+    const reqProto = c.req.header('MCP-Protocol-Version');
+    const responseProto = reqProto && SUPPORTED_PROTOCOL_VERSIONS.has(reqProto) ? reqProto : DEFAULT_PROTOCOL_VERSION;
+    const responseHeaders = {
+      ...mcpCorsHeaders,
+      'MCP-Protocol-Version': responseProto,
     };
 
-    if (Array.isArray(payload)) {
-      const responses = (
-        await Promise.all(payload.map((item) => handleJsonRpc(c.env, auth, item as JsonRpcRequest)))
-      ).filter((r) => r !== null);
-      if (responses.length === 0) return c.body(null, 202, corsHeaders);
-      return c.json(responses, 200, corsHeaders);
-    }
+    try {
+      if (Array.isArray(payload)) {
+        const responses = (
+          await Promise.all(payload.map((item) => handleJsonRpc(c.env, auth, item as JsonRpcRequest)))
+        ).filter((r) => r !== null);
+        if (responses.length === 0) return c.body(null, 202, responseHeaders);
+        return c.json(responses, 200, responseHeaders);
+      }
 
-    const response = await handleJsonRpc(c.env, auth, payload as JsonRpcRequest);
-    if (response === null) return c.body(null, 202, corsHeaders);
-    return c.json(response, 200, corsHeaders);
+      const response = await handleJsonRpc(c.env, auth, payload as JsonRpcRequest);
+      if (response === null) return c.body(null, 202, responseHeaders);
+      return c.json(response, 200, responseHeaders);
+    } catch (err) {
+      if (err instanceof InsufficientScopeError) {
+        const reqId = !Array.isArray(payload) && payload && typeof payload === 'object' ? (payload as JsonRpcRequest).id ?? null : null;
+        return insufficientScopeResponse(c.req.url, c.env, err, reqId);
+      }
+      throw err;
+    }
   });
 
   return mcp;

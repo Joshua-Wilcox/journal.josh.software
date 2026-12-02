@@ -4,7 +4,13 @@ import Database from 'better-sqlite3';
 import type { Env, WorkersAiBinding } from '@worker/env';
 import { createApp } from '@worker/index';
 
-const MIGRATION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'migrations/0001_initial.sql'), 'utf-8');
+const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
+const MIGRATION_SQL = fs
+  .readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf-8'))
+  .join('\n;\n');
 
 class SqliteD1PreparedStatement {
   private db: Database.Database;

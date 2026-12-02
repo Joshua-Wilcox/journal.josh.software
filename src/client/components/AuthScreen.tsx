@@ -31,7 +31,11 @@ export function AuthScreen() {
 
       const params = new URLSearchParams(window.location.search);
       const returnTo = params.get('returnTo');
-      if (returnTo && returnTo.startsWith(window.location.origin + '/oauth/')) {
+      if (
+        returnTo &&
+        ((returnTo.startsWith('/oauth/') && !returnTo.startsWith('//')) ||
+          returnTo.startsWith(window.location.origin + '/oauth/'))
+      ) {
         window.location.href = returnTo;
         return;
       }
