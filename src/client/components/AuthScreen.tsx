@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Sparkles, Lock, Cloud, Cpu } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 
@@ -30,7 +29,6 @@ export function AuthScreen() {
         });
       }
 
-      // Support OAuth 2.1 returnTo redirect for MCP authorization flow
       const params = new URLSearchParams(window.location.search);
       const returnTo = params.get('returnTo');
       if (returnTo && returnTo.startsWith(window.location.origin + '/oauth/')) {
@@ -47,129 +45,118 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-50 via-slate-50 to-sky-50 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/30">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-sky-500 text-white shadow-lg shadow-emerald-500/20">
-            <Sparkles className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Daylio Cloud Journal</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Two-tap mood & activity tracking, Year in Pixels, goals, and Remote MCP — hosted on Cloudflare.
-          </p>
+    <main className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink)] flex items-start md:items-center justify-center px-6 py-16">
+      <div className="w-full max-w-[360px]">
+        <h1 className="mb-8">Journal</h1>
+
+        <div className="flex gap-6 border-b border-[var(--border)] mb-6" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            onClick={() => {
+              setMode('login');
+              setError(null);
+            }}
+            className={`pb-2.5 text-sm font-medium border-b-2 -mb-px transition cursor-pointer ${
+              mode === 'login'
+                ? 'border-[var(--ink)] text-[var(--ink)]'
+                : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+            }`}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            onClick={() => {
+              setMode('register');
+              setError(null);
+            }}
+            className={`pb-2.5 text-sm font-medium border-b-2 -mb-px transition cursor-pointer ${
+              mode === 'register'
+                ? 'border-[var(--ink)] text-[var(--ink)]'
+                : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+            }`}
+          >
+            Create account
+          </button>
         </div>
 
-        <div className="hc-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl shadow-slate-900/5">
-          <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-xl bg-slate-100 dark:bg-slate-800">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-              className={`py-2 text-sm font-semibold rounded-lg transition ${
-                mode === 'login'
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
-              className={`py-2 text-sm font-semibold rounded-lg transition ${
-                mode === 'register'
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                  Display Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Josh"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                Email
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'register' && (
+            <div className="space-y-1.5">
+              <label htmlFor="auth-name" className="block text-sm font-medium text-[var(--ink)]">
+                Name
               </label>
               <input
-                type="email"
+                id="auth-name"
+                type="text"
                 required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Your name"
+                className="field"
               />
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label htmlFor="auth-email" className="block text-sm font-medium text-[var(--ink)]">
+              Email
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="field"
+            />
+          </div>
 
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
-                {error}
-              </div>
-            )}
+          <div className="space-y-1.5">
+            <label htmlFor="auth-password" className="block text-sm font-medium text-[var(--ink)]">
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 8 characters"
+              className="field"
+            />
+          </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow-md shadow-emerald-600/20 transition cursor-pointer"
+          {error && (
+            <p
+              role="alert"
+              className="text-sm text-[var(--danger-ink)] bg-[var(--danger-subtle)] border border-[var(--danger)] rounded-[4px] px-3 py-2"
             >
-              {submitting ? 'Please wait...' : mode === 'register' ? 'Start Journaling' : 'Sign In'}
-            </button>
-          </form>
-        </div>
+              {error}
+            </p>
+          )}
 
-        <div className="grid grid-cols-3 gap-2 text-center text-xs text-slate-600 dark:text-slate-400">
-          <div className="p-2.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
-            <Cloud className="w-4 h-4 mx-auto mb-1 text-emerald-500" />
-            Multi-device sync
+          <div className="pt-2">
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+              {submitting
+                ? mode === 'register'
+                  ? 'Creating account…'
+                  : 'Signing in…'
+                : mode === 'register'
+                  ? 'Create account'
+                  : 'Sign in'}
+            </button>
           </div>
-          <div className="p-2.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
-            <Cpu className="w-4 h-4 mx-auto mb-1 text-sky-500" />
-            Remote MCP API
-          </div>
-          <div className="p-2.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
-            <Lock className="w-4 h-4 mx-auto mb-1 text-violet-500" />
-            PIN & Passkey
-          </div>
-        </div>
+        </form>
       </div>
-    </div>
+    </main>
   );
 }

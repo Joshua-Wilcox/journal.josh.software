@@ -1,4 +1,4 @@
-export interface DaylioCsvRow {
+export interface JournalCsvRow {
   fullDate: string; // YYYY-MM-DD
   date: string;
   weekday: string;
@@ -16,7 +16,7 @@ function escapeCsvCell(value: string): string {
   return value;
 }
 
-export function serializeDaylioCsv(rows: DaylioCsvRow[]): string {
+export function serializeEntriesCsv(rows: JournalCsvRow[]): string {
   const header = 'full_date,date,weekday,time,mood,activities,note_title,note';
   const lines = rows.map((r) =>
     [
@@ -103,7 +103,7 @@ function normalizeTimeTo24h(rawTime: string): string {
   return '12:00';
 }
 
-export function parseDaylioCsv(csvText: string): DaylioCsvRow[] {
+export function parseEntriesCsv(csvText: string): JournalCsvRow[] {
   const matrix = parseCsvMatrix(csvText);
   if (matrix.length < 2) return [];
 
@@ -122,7 +122,7 @@ export function parseDaylioCsv(csvText: string): DaylioCsvRow[] {
   const noteTitleIdx = headers.includes('note_title') ? headers.indexOf('note_title') : -1;
   const noteIdx = headers.includes('note') ? headers.indexOf('note') : noteTitleIdx >= 0 ? 7 : 6;
 
-  const out: DaylioCsvRow[] = [];
+  const out: JournalCsvRow[] = [];
   for (let i = 1; i < matrix.length; i++) {
     const r = matrix[i];
     const fullDate = (r[fullDateIdx] || '').trim();

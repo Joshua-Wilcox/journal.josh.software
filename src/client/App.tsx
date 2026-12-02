@@ -20,7 +20,6 @@ function JournalShell() {
   const [modalDefaultDate, setModalDefaultDate] = useState<string | undefined>(undefined);
   const [refreshSignal, setRefreshSignal] = useState(0);
 
-  // Handle PWA shortcut deep links (?action=new-entry, ?tab=stats)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get('tab');
@@ -34,8 +33,8 @@ function JournalShell() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="text-sm font-semibold text-slate-500 animate-pulse">Loading your journal...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--ink-secondary)] text-sm">
+        Loading…
       </div>
     );
   }

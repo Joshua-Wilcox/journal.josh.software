@@ -7,7 +7,7 @@ export const COLOR_PALETTES: Record<
   { name: string; description: string; colors: Record<MoodTier, string> }
 > = {
   default: {
-    name: 'Daylio Classic',
+    name: 'Classic',
     description: 'Vibrant emerald to crimson scale',
     colors: {
       5: '#10b981',

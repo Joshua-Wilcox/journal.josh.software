@@ -62,7 +62,7 @@ export async function generateJournalPdf(options: {
   doc.line(margin, y, pageWidth - margin, y);
   y += 18;
 
-  // Optional "Show counts" summary table (Daylio KB feature)
+  // Optional "Show counts" summary table
   if (showCounts && entries.length > 0) {
     const moodCounts = new Map<string, number>();
     const actCounts = new Map<string, number>();
