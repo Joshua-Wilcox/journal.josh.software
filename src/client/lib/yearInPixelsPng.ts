@@ -17,28 +17,28 @@ export function downloadYearInPixelsPng(
   if (!ctx) return;
 
   ctx.scale(scale, scale);
-  ctx.fillStyle = isDark ? '#0f172a' : '#ffffff';
+  ctx.fillStyle = isDark ? '#0d0d0d' : '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
-  ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
-  ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText(`Year in Pixels — ${pixels.year}`, 36, 48);
+  ctx.fillStyle = isDark ? '#f2f2f2' : '#111111';
+  ctx.font = '500 22px "IBM Plex Serif", Georgia, serif';
+  ctx.fillText(`Year in Pixels ${pixels.year}`, 36, 48);
 
   const startX = 68;
   const startY = 92;
   const cell = 20;
   const gap = 3;
 
-  ctx.font = 'bold 12px system-ui, sans-serif';
-  ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+  ctx.font = '500 12px "IBM Plex Mono", monospace';
+  ctx.fillStyle = isDark ? '#a3a3a3' : '#525252';
   for (let m = 0; m < 12; m++) {
     ctx.fillText(MONTHS[m], startX + m * (cell + gap) + 5, startY - 12);
   }
 
   for (let day = 1; day <= 31; day++) {
     const y = startY + (day - 1) * (cell + gap);
-    ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillStyle = isDark ? '#a3a3a3' : '#525252';
+    ctx.font = '11px "IBM Plex Mono", monospace';
     ctx.fillText(String(day).padStart(2, '0'), 36, y + 14);
 
     for (let m = 1; m <= 12; m++) {
@@ -48,9 +48,9 @@ export function downloadYearInPixelsPng(
 
       const iso = `${pixels.year}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const info = pixels.days[iso];
-      ctx.fillStyle = info ? tierColors[info.primaryTier] : isDark ? '#1e293b' : '#e2e8f0';
+      ctx.fillStyle = info ? tierColors[info.primaryTier] : isDark ? '#171717' : '#f5f5f5';
       ctx.beginPath();
-      ctx.roundRect(x, y, cell, cell, 5);
+      ctx.roundRect(x, y, cell, cell, 2);
       ctx.fill();
     }
   }

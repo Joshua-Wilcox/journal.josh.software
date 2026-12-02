@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Flame, Award, TrendingUp, TrendingDown, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X } from 'lucide-react';
 import { TIER_ORDER } from '@shared/defaults';
 import { getOrderedWeekdays, t } from '@shared/i18n';
 import type { AnalyticsSummary, MoodTier, YearInPixelsData } from '@shared/types';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
 import { downloadYearInPixelsPng } from '../lib/yearInPixelsPng';
-import { DynamicIcon } from './Icon';
 
 interface MoodDetailStats {
   mood: { id: string; tier: MoodTier; name: string; emoji: string };
@@ -65,7 +64,6 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
 
   const orderedWeekdays = useMemo(() => getOrderedWeekdays(weekStart, locale), [weekStart, locale]);
 
-  // SVG Mood Trend chart geometry
   const trendPoints = summary?.dailyTrend.slice(-45) ?? [];
   const chartW = 600;
   const chartH = 180;
@@ -83,25 +81,25 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
     .join(' ');
 
   return (
-    <div className="space-y-6">
-      {/* Range Selector */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-xl font-bold">{t(locale, 'nav.stats')}</h1>
-        <div className="inline-flex p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+    <div className="space-y-10">
+      {/* Header & Range Selector */}
+      <div className="flex items-baseline justify-between flex-wrap gap-4">
+        <h1>{t(locale, 'nav.stats')}</h1>
+        <div className="inline-flex border border-[var(--border)] rounded-[4px] overflow-hidden">
           {([
-            ['30d', '30 Days'],
-            ['90d', '90 Days'],
-            ['year', 'This Year'],
-            ['all', 'All Time'],
+            ['30d', '30d'],
+            ['90d', '90d'],
+            ['year', 'Year'],
+            ['all', 'All'],
           ] as const).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setRange(id)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-medium border-r last:border-r-0 border-[var(--border)] transition cursor-pointer ${
                 range === id
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
+                  : 'bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
               }`}
             >
               {label}
@@ -111,35 +109,35 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500">Entries</div>
-          <div className="text-2xl font-bold mt-1">{summary?.totalEntries ?? 0}</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-[var(--border)] hc-border">
+        <div className="py-4 pr-4 border-b sm:border-b-0 border-r border-[var(--border)]">
+          <div className="meta">Entries</div>
+          <div className="font-mono text-2xl font-medium tabular mt-1">{summary?.totalEntries ?? 0}</div>
         </div>
-        <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500">Average Mood</div>
-          <div className="text-2xl font-bold mt-1">{summary?.avgTier ? `${summary.avgTier}/5` : '—'}</div>
-        </div>
-        <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5 text-amber-500" /> Current Streak
+        <div className="py-4 px-4 border-b sm:border-b-0 sm:border-r border-[var(--border)]">
+          <div className="meta">Average</div>
+          <div className="font-mono text-2xl font-medium tabular mt-1">
+            {summary?.avgTier ? `${summary.avgTier}/5` : '—'}
           </div>
-          <div className="text-2xl font-bold mt-1">{summary?.currentStreak ?? 0}d</div>
         </div>
-        <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500">Longest Streak</div>
-          <div className="text-2xl font-bold mt-1">{summary?.longestStreak ?? 0}d</div>
+        <div className="py-4 pr-4 sm:px-4 border-r border-[var(--border)]">
+          <div className="meta">Streak</div>
+          <div className="font-mono text-2xl font-medium tabular mt-1">{summary?.currentStreak ?? 0}d</div>
+        </div>
+        <div className="py-4 pl-4">
+          <div className="meta">Longest</div>
+          <div className="font-mono text-2xl font-medium tabular mt-1">{summary?.longestStreak ?? 0}d</div>
         </div>
       </div>
 
       {/* Mood Trend Chart */}
-      <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-        <h2 className="font-bold text-base">{t(locale, 'stats.moodChart')}</h2>
+      <section className="space-y-4">
+        <h2>{t(locale, 'stats.moodChart')}</h2>
         {trendPoints.length === 0 ? (
-          <p className="text-sm text-slate-500 py-8 text-center">Log entries to see your mood line chart.</p>
+          <p className="text-sm text-[var(--ink-secondary)]">No data in this range.</p>
         ) : (
           <div className="w-full overflow-x-auto">
-            <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-48">
+            <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-48" role="img" aria-label="Mood chart">
               {TIER_ORDER.map((tier) => {
                 const y = padY + ((5 - tier) / 4) * (chartH - padY * 2);
                 return (
@@ -149,19 +147,18 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
                       x2={chartW - padX}
                       y1={y}
                       y2={y}
-                      stroke="currentColor"
-                      className="text-slate-200 dark:text-slate-800"
-                      strokeDasharray="4 4"
+                      stroke="var(--border)"
+                      strokeDasharray="3 3"
                     />
-                    <circle cx={10} cy={y} r={4} fill={tierColors[tier]} />
+                    <circle cx={10} cy={y} r={3.5} fill={tierColors[tier]} />
                   </g>
                 );
               })}
               {trendPoints.length > 1 && (
                 <polyline
                   fill="none"
-                  stroke="#10b981"
-                  strokeWidth="3"
+                  stroke="var(--ink)"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   points={polylinePoints}
@@ -178,129 +175,114 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
                     key={pt.date}
                     cx={x}
                     cy={y}
-                    r={5}
+                    r={4.5}
                     fill={tierColors[pt.primaryTier]}
-                    stroke={isDark ? '#0f172a' : '#ffffff'}
+                    stroke="var(--bg-canvas)"
                     strokeWidth="2"
                   >
-                    <title>{`${pt.date}: ${pt.avgTier}/5 (${pt.entryCount} entries)`}</title>
+                    <title>{`${pt.date}: ${pt.avgTier}/5 (${pt.entryCount})`}</title>
                   </circle>
                 );
               })}
             </svg>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Mood Count (Clickable for Per-Mood Stats!) + Average by Day of Week */}
-      <div className="grid md:grid-cols-2 gap-5">
-        <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-base">{t(locale, 'stats.moodCount')}</h2>
-            <span className="text-[11px] text-slate-500">Tap a mood for detail stats</span>
-          </div>
+      {/* Mood Count & Weekday Averages */}
+      <div className="grid md:grid-cols-2 gap-10 border-t border-[var(--border)] hc-border pt-8">
+        <section className="space-y-4">
+          <h2>{t(locale, 'stats.moodCount')}</h2>
           {!summary?.moodCounts.length ? (
-            <p className="text-sm text-slate-500 py-6 text-center">No mood data yet.</p>
+            <p className="text-sm text-[var(--ink-secondary)]">No data.</p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {summary.moodCounts.map((m) => (
                 <button
                   key={m.moodId}
                   type="button"
                   onClick={() => openMoodDetail(m.moodId)}
-                  className="w-full text-left space-y-1 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+                  className="w-full text-left space-y-1.5 py-2 px-2 -mx-2 rounded-[4px] hover:bg-[var(--bg-subtle)] transition cursor-pointer"
                 >
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-base">{m.emoji}</span> {m.name}
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2 font-medium">
+                      <span
+                        style={{ backgroundColor: tierColors[m.tier] }}
+                        className="w-2 h-2 rounded-full shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{m.emoji}</span>
+                      <span>{m.name}</span>
                     </span>
-                    <span className="text-slate-500">
+                    <span className="meta">
                       {m.count} ({m.percentage}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-1.5 rounded-[2px] bg-[var(--bg-subtle)] overflow-hidden">
                     <div
                       style={{ width: `${m.percentage}%`, backgroundColor: tierColors[m.tier] }}
-                      className="h-full rounded-full transition-all"
+                      className="h-full rounded-[2px]"
                     />
                   </div>
                 </button>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-          <h2 className="font-bold text-base">Average Mood by Weekday</h2>
-          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4">
+        <section className="space-y-4">
+          <h2>By weekday</h2>
+          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-2">
             {orderedWeekdays.map((wd) => {
               const rec = summary?.dayOfWeekAvg.find((d) => d.day === wd.index);
               const avg = rec?.avgTier || 0;
               const pct = avg ? Math.round((avg / 5) * 100) : 4;
-              const color = avg ? tierColors[Math.max(1, Math.min(5, Math.round(avg))) as MoodTier] : '#cbd5e1';
+              const color = avg ? tierColors[Math.max(1, Math.min(5, Math.round(avg))) as MoodTier] : 'var(--border)';
               return (
                 <div key={wd.index} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                  <span className="text-[10px] font-bold text-slate-500">{avg ? avg.toFixed(1) : '—'}</span>
-                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl h-28 flex items-end overflow-hidden">
+                  <span className="meta">{avg ? avg.toFixed(1) : '—'}</span>
+                  <div className="w-full bg-[var(--bg-subtle)] rounded-[2px] h-28 flex items-end overflow-hidden">
                     <div
                       style={{ height: `${pct}%`, backgroundColor: color }}
-                      className="w-full rounded-t-xl transition-all"
+                      className="w-full rounded-t-[2px]"
                     />
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">{wd.short}</span>
+                  <span className="text-xs font-medium text-[var(--ink-secondary)]">{wd.short}</span>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Activity-Mood Correlations */}
-      <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-        <div>
-          <h2 className="font-bold text-base">{t(locale, 'stats.correlations')}</h2>
-          <p className="text-xs text-slate-500">
-            How your average mood shifts when an activity is present vs. absent, plus top co-occurring tags.
-          </p>
-        </div>
+      {/* Activity Correlations */}
+      <section className="space-y-4 border-t border-[var(--border)] hc-border pt-8">
+        <h2>{t(locale, 'stats.correlations')}</h2>
         {!summary?.activityCorrelations.length ? (
-          <p className="text-sm text-slate-500 py-6 text-center">Tag activities on entries to unlock correlations.</p>
+          <p className="text-sm text-[var(--ink-secondary)]">No activity data.</p>
         ) : (
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-2 gap-x-8">
             {summary.activityCorrelations.slice(0, 12).map((corr) => {
               const positive = corr.moodDelta >= 0;
               return (
-                <div
-                  key={corr.activityId}
-                  className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                        <DynamicIcon name={corr.icon} className="w-4 h-4 text-emerald-500" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-sm truncate">{corr.name}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {corr.count}x · avg {corr.avgMoodWith}/5
-                        </div>
-                      </div>
-                    </div>
+                <div key={corr.activityId} className="py-3.5 border-b border-[var(--border)] space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-medium text-sm truncate">{corr.name}</span>
                     <span
-                      className={`inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-xs font-bold ${
-                        positive
-                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                      className={`font-mono text-xs font-medium tabular shrink-0 ${
+                        positive ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
                       }`}
                     >
-                      {positive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
                       {positive ? '+' : ''}
                       {corr.moodDelta.toFixed(2)}
                     </span>
                   </div>
+                  <div className="meta">
+                    {corr.count}x · avg {corr.avgMoodWith}/5
+                  </div>
                   {corr.coOccurring.length > 0 && (
-                    <div className="text-[11px] text-slate-500 truncate">
-                      Often together: {corr.coOccurring.slice(0, 3).map((c) => `${c.name} (${c.count})`).join(', ')}
+                    <div className="text-xs text-[var(--ink-secondary)] truncate">
+                      With: {corr.coOccurring.slice(0, 3).map((c) => `${c.name} (${c.count})`).join(', ')}
                     </div>
                   )}
                 </div>
@@ -308,28 +290,30 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Year in Pixels + PNG Export */}
-      <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="font-bold text-base">{t(locale, 'stats.yearInPixels')}</h2>
-            <div className="inline-flex items-center gap-1 ml-2">
+      {/* Year in Pixels */}
+      <section className="space-y-4 border-t border-[var(--border)] hc-border pt-8">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <h2>{t(locale, 'stats.yearInPixels')}</h2>
+            <div className="inline-flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setPixelsYear((y) => y - 1)}
-                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Previous year"
+                className="btn-ghost py-1 px-2 text-xs"
               >
-                <ChevronLeft className="w-4 h-4" />
+                Prev
               </button>
-              <span className="text-sm font-bold">{pixelsYear}</span>
+              <span className="font-mono text-sm font-medium tabular">{pixelsYear}</span>
               <button
                 type="button"
                 onClick={() => setPixelsYear((y) => y + 1)}
-                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Next year"
+                className="btn-ghost py-1 px-2 text-xs"
               >
-                <ChevronRight className="w-4 h-4" />
+                Next
               </button>
             </div>
           </div>
@@ -338,18 +322,18 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
             type="button"
             disabled={!pixels}
             onClick={() => pixels && downloadYearInPixelsPng(pixels, tierColors, isDark)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+            className="btn-secondary py-1.5 px-3 text-xs"
           >
-            <Download className="w-3.5 h-3.5" /> Export PNG
+            Export PNG
           </button>
         </div>
 
         <div className="overflow-x-auto">
           <div className="inline-block min-w-full">
-            <div className="grid grid-cols-[24px_repeat(12,minmax(16px,1fr))] gap-1 items-center mb-1">
+            <div className="grid grid-cols-[28px_repeat(12,minmax(16px,1fr))] gap-1 items-center mb-1.5">
               <div />
               {MONTHS_SHORT.map((m, i) => (
-                <div key={i} className="text-[10px] font-bold text-center text-slate-400">
+                <div key={i} className="meta text-center">
                   {m}
                 </div>
               ))}
@@ -358,8 +342,8 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
               {Array.from({ length: 31 }).map((_, di) => {
                 const day = di + 1;
                 return (
-                  <div key={day} className="grid grid-cols-[24px_repeat(12,minmax(16px,1fr))] gap-1 items-center">
-                    <span className="text-[10px] text-slate-400 text-right pr-1">{day}</span>
+                  <div key={day} className="grid grid-cols-[28px_repeat(12,minmax(16px,1fr))] gap-1 items-center">
+                    <span className="meta text-right pr-1.5">{day}</span>
                     {Array.from({ length: 12 }).map((__, mi) => {
                       const month = mi + 1;
                       const maxDays = new Date(Date.UTC(pixelsYear, month, 0)).getUTCDate();
@@ -369,11 +353,13 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
                       return (
                         <div
                           key={mi}
-                          onMouseEnter={() => setHoveredPixel(info ? `${iso} — avg ${info.avgTier}/5 (${info.count} entries)` : `${iso} — no entries`)}
+                          onMouseEnter={() =>
+                            setHoveredPixel(
+                              info ? `${iso} · ${info.avgTier}/5 (${info.count})` : `${iso} · no entries`
+                            )
+                          }
                           style={{ backgroundColor: info ? tierColors[info.primaryTier] : undefined }}
-                          className={`h-4 rounded-sm transition ${
-                            info ? '' : 'bg-slate-100 dark:bg-slate-800'
-                          }`}
+                          className={`h-4 rounded-[2px] ${info ? '' : 'bg-[var(--bg-subtle)]'}`}
                         />
                       );
                     })}
@@ -383,88 +369,77 @@ export function StatsView({ refreshSignal }: { refreshSignal: number }) {
             </div>
           </div>
         </div>
-        {hoveredPixel && <div className="text-xs text-slate-500 text-center">{hoveredPixel}</div>}
-      </div>
+        {hoveredPixel && <div className="meta">{hoveredPixel}</div>}
+      </section>
 
       {/* Achievements */}
       {summary && (
-        <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-          <h2 className="font-bold text-base flex items-center gap-2">
-            <Award className="w-5 h-5 text-amber-500" /> {t(locale, 'stats.achievements')}
-          </h2>
-          <div className="grid sm:grid-cols-3 gap-3">
+        <section className="space-y-4 border-t border-[var(--border)] hc-border pt-8">
+          <h2>{t(locale, 'stats.achievements')}</h2>
+          <div className="grid sm:grid-cols-3 gap-x-6 gap-y-5">
             {summary.achievements.map((ach) => (
-              <div
-                key={ach.id}
-                className={`p-3.5 rounded-2xl border ${
-                  ach.unlocked
-                    ? 'border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/20'
-                    : 'border-slate-200 dark:border-slate-800 opacity-75'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                      ach.unlocked ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <DynamicIcon name={ach.icon} className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold">{ach.title}</div>
-                    <div className="text-[11px] text-slate-500">{ach.description}</div>
-                  </div>
+              <div key={ach.id} className="border-t border-[var(--border)] pt-3 space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className={ach.unlocked ? 'text-[var(--ink)]' : 'text-[var(--ink-secondary)]'}>
+                    {ach.title}
+                  </h3>
+                  <span className="meta">
+                    {ach.progress}/{ach.target}
+                  </span>
                 </div>
-                <div className="mt-2.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <p className="text-xs text-[var(--ink-secondary)]">{ach.description}</p>
+                <div className="h-1 rounded-[2px] bg-[var(--bg-subtle)] overflow-hidden">
                   <div
-                    style={{ width: `${Math.round((ach.progress / ach.target) * 100)}%` }}
-                    className="h-full bg-amber-500 rounded-full"
+                    style={{ width: `${Math.min(100, Math.round((ach.progress / ach.target) * 100))}%` }}
+                    className={`h-full ${ach.unlocked ? 'bg-[var(--accent)]' : 'bg-[var(--ink-secondary)]'}`}
                   />
-                </div>
-                <div className="mt-1 text-[10px] font-semibold text-slate-500 text-right">
-                  {ach.progress}/{ach.target}
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Per-Mood Detail Stats Modal */}
       {moodDetail && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="hc-card w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="text-3xl">{moodDetail.mood.emoji}</span>
-                <div>
-                  <h3 className="font-bold text-lg">{moodDetail.mood.name}</h3>
-                  <p className="text-xs text-slate-500">
-                    {moodDetail.count} entries ({moodDetail.percentage}% of all logs)
-                  </p>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={moodDetail.mood.name}
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-[6px] bg-[var(--bg-canvas)] border border-[var(--border)] hc-border p-6 space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">{moodDetail.mood.emoji}</span>
+                  <h2>{moodDetail.mood.name}</h2>
                 </div>
+                <p className="meta">
+                  {moodDetail.count} entries ({moodDetail.percentage}%)
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setMoodDetail(null)}
-                className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close"
+                className="btn-ghost p-1.5"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div>
-              <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">Top Activities during {moodDetail.mood.name}</h4>
+            <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
+              <h3>Top activities</h3>
               {moodDetail.topActivities.length === 0 ? (
-                <p className="text-xs text-slate-500">No activities linked to this mood yet.</p>
+                <p className="text-sm text-[var(--ink-secondary)]">No linked activities.</p>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {moodDetail.topActivities.map((a) => (
                     <span
                       key={a.activityId}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium"
+                      className="px-2.5 py-1 rounded-[4px] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--ink)]"
                     >
-                      <DynamicIcon name={a.icon} className="w-3.5 h-3.5 text-emerald-500" />
                       {a.name} ({a.count})
                     </span>
                   ))}

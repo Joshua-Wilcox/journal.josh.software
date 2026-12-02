@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTestHarness } from './helpers/mockEnv';
 
-describe('Moods & Activities Daylio KB behaviors', () => {
+describe('Moods & Activities behaviors', () => {
   it('supports custom moods, tier move, archive, delete-reassign-to-default, and replace/merge', async () => {
     const { req, reqJson, registerAndGetCookie } = createTestHarness();
     const { cookie } = await registerAndGetCookie('moods@example.com');
@@ -40,7 +40,7 @@ describe('Moods & Activities Daylio KB behaviors', () => {
     const delDef = await req(`/api/moods/${defaultTier4.id}`, { method: 'DELETE', headers: { Cookie: cookie } });
     expect(delDef.status).toBe(400);
 
-    // Deleting custom1 reassigns e1 to defaultTier4 (Daylio KB behavior)
+    // Deleting custom1 reassigns e1 to defaultTier4
     const delCustom1 = await req(`/api/moods/${custom1.id}`, { method: 'DELETE', headers: { Cookie: cookie } });
     expect(delCustom1.status).toBe(200);
     expect(((await delCustom1.json()) as any).reassignedCount).toBe(1);

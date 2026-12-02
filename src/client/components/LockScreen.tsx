@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Fingerprint, Lock, Delete } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useApp } from '../context/AppContext';
 
@@ -36,7 +35,6 @@ export function LockScreen() {
     setPin(next);
     setError(null);
     if (next.length === 4) {
-      // Allow immediate unlock for 4-digit PINs while still supporting 6-digit via submit
       apiFetch<{ valid: boolean }>('/api/security/pin/verify', {
         method: 'POST',
         body: JSON.stringify({ pin: next }),
@@ -50,7 +48,7 @@ export function LockScreen() {
 
   const handleBiometric = async () => {
     if (!window.PublicKeyCredential) {
-      setError('Biometric Passkey not supported on this browser');
+      setError('Passkeys are not supported in this browser');
       return;
     }
     try {
@@ -62,7 +60,7 @@ export function LockScreen() {
         body: JSON.stringify({ kind: 'unlock' }),
       });
       if (!passkeys.length) {
-        setError('No passkey registered yet');
+        setError('No passkey registered');
         return;
       }
       const cred = await navigator.credentials.get({
@@ -74,43 +72,37 @@ export function LockScreen() {
       });
       if (cred) unlockApp();
     } catch {
-      setError('Biometric unlock cancelled or failed');
+      setError('Passkey unlock failed');
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4">
-      <div className="w-full max-w-xs text-center space-y-6 text-white">
-        <div className="space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
-            <Lock className="w-7 h-7 text-emerald-400" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--ink)] p-6">
+      <div className="w-full max-w-[280px] space-y-8">
+        <div className="space-y-4">
+          <h1>Locked</h1>
+          <div className="flex gap-3" aria-label={`PIN length ${pin.length}`}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <span
+                key={i}
+                className={`w-2.5 h-2.5 rounded-full border transition ${
+                  i < pin.length
+                    ? 'bg-[var(--ink)] border-[var(--ink)]'
+                    : 'border-[var(--border-strong)] bg-transparent'
+                }`}
+              />
+            ))}
           </div>
-          <h2 className="text-xl font-bold">Journal Locked</h2>
-          <p className="text-xs text-slate-400">Enter your PIN to unlock {user?.displayName}&apos;s diary</p>
+          {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
         </div>
 
-        <div className="flex justify-center gap-3">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div
-              key={i}
-              className={`w-3.5 h-3.5 rounded-full border-2 transition ${
-                i < pin.length
-                  ? 'bg-emerald-400 border-emerald-400 scale-110'
-                  : 'border-slate-600'
-              }`}
-            />
-          ))}
-        </div>
-
-        {error && <p className="text-xs text-rose-400">{error}</p>}
-
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => handleDigit(d)}
-              className="h-14 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold transition cursor-pointer"
+              className="h-12 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] font-mono text-base font-medium cursor-pointer transition"
             >
               {d}
             </button>
@@ -119,24 +111,23 @@ export function LockScreen() {
             type="button"
             onClick={handleBiometric}
             disabled={!user?.hasPasskey}
-            title="Unlock with Biometrics / Passkey"
-            className="h-14 rounded-2xl bg-slate-800/60 hover:bg-slate-700 disabled:opacity-30 flex items-center justify-center transition cursor-pointer"
+            className="h-12 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] disabled:opacity-35 text-xs font-medium cursor-pointer transition"
           >
-            <Fingerprint className="w-6 h-6 text-emerald-400" />
+            Passkey
           </button>
           <button
             type="button"
             onClick={() => handleDigit('0')}
-            className="h-14 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold transition cursor-pointer"
+            className="h-12 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] font-mono text-base font-medium cursor-pointer transition"
           >
             0
           </button>
           <button
             type="button"
             onClick={() => setPin((p) => p.slice(0, -1))}
-            className="h-14 rounded-2xl bg-slate-800/60 hover:bg-slate-700 flex items-center justify-center transition cursor-pointer"
+            className="h-12 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-xs font-medium cursor-pointer transition"
           >
-            <Delete className="w-5 h-5" />
+            Delete
           </button>
         </div>
 
@@ -145,7 +136,7 @@ export function LockScreen() {
             type="button"
             onClick={() => verify(pin)}
             disabled={verifying}
-            className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold cursor-pointer"
+            className="btn-primary w-full py-2.5"
           >
             Unlock
           </button>

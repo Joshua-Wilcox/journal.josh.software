@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Download, Upload, FileText, Database, Trash2, AlertTriangle } from 'lucide-react';
 import type { Entry } from '@shared/types';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../lib/api';
@@ -24,7 +23,6 @@ function resolvePeriodRange(period: PdfPeriod): { from?: string; to?: string; la
     const end = new Date(now.getTime() - 7 * 86400000).toISOString().slice(0, 10);
     return { from, to: end, label: 'Last Week' };
   }
-  // last_month
   const firstOfThisMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const lastOfPrev = new Date(firstOfThisMonth.getTime() - 86400000);
   const firstOfPrev = new Date(Date.UTC(lastOfPrev.getUTCFullYear(), lastOfPrev.getUTCMonth(), 1));
@@ -67,7 +65,7 @@ export function PortabilitySettings() {
     }
   };
 
-  const handleImportDaylioCsv = async (file: File | null) => {
+  const handleImportCsv = async (file: File | null) => {
     if (!file) return;
     const csv = await file.text();
     const res = await apiFetch<{
@@ -75,14 +73,14 @@ export function PortabilitySettings() {
       skippedDuplicates: number;
       createdMoods: number;
       createdActivities: number;
-    }>('/api/import/daylio-csv', {
+    }>('/api/import/csv', {
       method: 'POST',
       body: JSON.stringify({ csv }),
     });
     setImportResult(
-      `Imported ${res.importedCount} entries (${res.skippedDuplicates} duplicates skipped, ${res.createdMoods} moods & ${res.createdActivities} activities added).`
+      `Imported ${res.importedCount} entries (${res.skippedDuplicates} duplicates skipped, ${res.createdMoods} moods and ${res.createdActivities} activities added).`
     );
-    showToast(`Imported ${res.importedCount} Daylio entries`);
+    showToast(`Imported ${res.importedCount} entries`);
     await refreshBootstrap();
   };
 
@@ -97,140 +95,94 @@ export function PortabilitySettings() {
       '/api/backup/restore',
       { method: 'POST', body: JSON.stringify(json) }
     );
-    showToast(`Backup restored (${res.entriesRestored} entries, ${res.goalsRestored} goals)`);
+    showToast(`Restored ${res.entriesRestored} entries, ${res.goalsRestored} goals`);
     await refreshBootstrap();
   };
 
   const handleClearData = async () => {
-    if (
-      !window.confirm(
-        'Clear ALL entries, photos, goals, and custom moods/activities? Your account and MCP tokens stay intact and default moods/activities will be restored.'
-      )
-    ) {
+    if (!window.confirm('Clear all entries, photos, goals, and custom moods/activities?')) {
       return;
     }
     await apiFetch('/api/account/clear-data', { method: 'POST' });
-    showToast('All journal data cleared');
+    showToast('Data cleared');
     await refreshBootstrap();
   };
 
   const handleDeleteAccount = async () => {
-    const confirmEmail = window.prompt(
-      `This permanently deletes your account and all journal entries/media on Cloudflare D1 & R2. Type "${user?.email}" to confirm:`
-    );
+    const confirmEmail = window.prompt(`Type "${user?.email}" to permanently delete your account and data:`);
     if (confirmEmail !== user?.email) return;
     await apiFetch('/api/account', { method: 'DELETE' });
     await logout();
   };
 
   return (
-    <div className="space-y-5">
-      {/* Export PDF (Daylio KB parity: period, show counts, include photos) */}
-      <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center gap-2">
-          <FileText className="w-4 h-4 text-rose-500" />
-          <h3 className="font-bold text-sm">Export PDF</h3>
-        </div>
-        <p className="text-xs text-slate-500">
-          Ideal for sharing with doctors, therapists, or printing your diary.
-        </p>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">Period</label>
+    <div className="space-y-8">
+      {/* Export PDF */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-4">
+        <h2>PDF export</h2>
+        <div className="grid sm:grid-cols-2 gap-4 items-end">
+          <div className="space-y-1.5">
+            <label htmlFor="pdf-period" className="block text-xs font-medium text-[var(--ink-secondary)]">
+              Period
+            </label>
             <select
+              id="pdf-period"
               value={pdfPeriod}
               onChange={(e) => setPdfPeriod(e.target.value as PdfPeriod)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+              className="field"
             >
-              <option value="7d">Last 7 Days</option>
-              <option value="30d">Last 30 Days</option>
-              <option value="last_week">Last Week</option>
-              <option value="last_month">Last Month</option>
-              <option value="all">All Time</option>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="last_week">Last week</option>
+              <option value="last_month">Last month</option>
+              <option value="all">All time</option>
             </select>
           </div>
-          <div className="flex flex-col justify-center gap-2 text-xs">
+          <div className="space-y-2 text-sm">
             <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showCounts}
-                onChange={(e) => setShowCounts(e.target.checked)}
-                className="accent-emerald-600"
-              />
-              <span>Show counts table (moods & activities at top)</span>
+              <input type="checkbox" checked={showCounts} onChange={(e) => setShowCounts(e.target.checked)} />
+              <span>Include summary counts</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includePhotos}
-                onChange={(e) => setIncludePhotos(e.target.checked)}
-                className="accent-emerald-600"
-              />
-              <span>Include photos in PDF</span>
+              <input type="checkbox" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} />
+              <span>Include photos</span>
             </label>
           </div>
         </div>
-
-        <button
-          type="button"
-          disabled={exportingPdf}
-          onClick={handleExportPdf}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
-        >
-          <Download className="w-4 h-4" /> {exportingPdf ? 'Generating PDF...' : 'Download PDF'}
+        <button type="button" disabled={exportingPdf} onClick={handleExportPdf} className="btn-primary">
+          {exportingPdf ? 'Generating…' : 'Download PDF'}
         </button>
-      </div>
+      </section>
 
-      {/* Daylio CSV Export & Import */}
-      <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <h3 className="font-bold text-sm">Daylio CSV Export & Import</h3>
+      {/* CSV */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-4">
+        <h2>CSV</h2>
         <div className="flex flex-wrap gap-2">
-          <a
-            href="/api/export/csv"
-            download
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold"
-          >
-            <Download className="w-4 h-4" /> Export Daylio CSV
+          <a href="/api/export/csv" download className="btn-secondary">
+            Export CSV
           </a>
-
-          <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">
-            <Upload className="w-4 h-4" /> Import Daylio CSV
+          <label className="btn-secondary">
+            Import CSV
             <input
               type="file"
               accept=".csv,text/csv"
-              onChange={(e) => handleImportDaylioCsv(e.target.files?.[0] ?? null)}
+              onChange={(e) => handleImportCsv(e.target.files?.[0] ?? null)}
               className="hidden"
             />
           </label>
         </div>
-        {importResult && (
-          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
-            {importResult}
-          </div>
-        )}
-      </div>
+        {importResult && <p className="text-sm text-[var(--accent)]">{importResult}</p>}
+      </section>
 
-      {/* Full Backup & Restore */}
-      <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center gap-2">
-          <Database className="w-4 h-4 text-emerald-500" />
-          <h3 className="font-bold text-sm">Cloud Sync & Full Backup File</h3>
-        </div>
-        <p className="text-xs text-slate-500">
-          Your entries sync automatically in real time to Cloudflare D1 across all your devices. You can also download a complete portable JSON backup anytime.
-        </p>
+      {/* Backup */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-4">
+        <h2>JSON backup</h2>
         <div className="flex flex-wrap gap-2">
-          <a
-            href="/api/backup"
-            download
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold"
-          >
-            <Download className="w-4 h-4" /> Download Backup File (.json)
+          <a href="/api/backup" download className="btn-secondary">
+            Download backup
           </a>
-
-          <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer">
-            <Upload className="w-4 h-4" /> Restore Backup File
+          <label className="btn-secondary">
+            Restore backup
             <input
               type="file"
               accept=".json,application/json"
@@ -239,31 +191,20 @@ export function PortabilitySettings() {
             />
           </label>
         </div>
-      </div>
+      </section>
 
-      {/* Danger Zone: Clear All Data & Delete Account */}
-      <div className="hc-card p-4 rounded-2xl bg-rose-50/40 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/60 space-y-3">
-        <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-          <AlertTriangle className="w-4 h-4" />
-          <h3 className="font-bold text-sm">Clear Data & Delete Account</h3>
-        </div>
+      {/* Account Data */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-4">
+        <h2>Account data</h2>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleClearData}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100/60 dark:hover:bg-rose-950 text-xs font-semibold cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" /> Clear All Data (Start Fresh)
+          <button type="button" onClick={handleClearData} className="btn-danger">
+            Clear all data
           </button>
-          <button
-            type="button"
-            onClick={handleDeleteAccount}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" /> Delete Account Permanently
+          <button type="button" onClick={handleDeleteAccount} className="btn-danger">
+            Delete account
           </button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -1,13 +1,13 @@
 {
-  "name": "Journal — Mood, Activities & Goals",
+  "name": "Journal",
   "short_name": "Journal",
-  "description": "Fast daily mood & activity journal with goals, Year in Pixels, correlations, and Remote MCP support.",
+  "description": "Private daily mood, activity, and goal journal.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0f172a",
-  "theme_color": "#10b981",
+  "background_color": "#ffffff",
+  "theme_color": "#111111",
   "categories": ["lifestyle", "health", "productivity"],
   "icons": [
     {
@@ -31,13 +31,13 @@
   ],
   "shortcuts": [
     {
-      "name": "Quick Check-In",
+      "name": "New Entry",
       "short_name": "New Entry",
       "url": "/?action=new-entry",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Stats & Pixels",
+      "name": "Stats",
       "short_name": "Stats",
       "url": "/?tab=stats",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]

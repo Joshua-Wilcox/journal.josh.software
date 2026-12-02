@@ -50,7 +50,7 @@ import {
   deleteUserAccount,
   exportBackupSnapshot,
   exportEntriesCsv,
-  importDaylioCsv,
+  importEntriesCsv,
   restoreBackupSnapshot,
 } from '../services/portability';
 import { deletePushSubscription, listPushSubscriptions, savePushSubscription } from '../services/reminders';
@@ -851,13 +851,13 @@ export function createApiRouter(): Hono<{ Bindings: Env; Variables: ApiVars }> {
     });
   });
 
-  api.post('/import/daylio-csv', async (c) => {
+  api.post('/import/csv', async (c) => {
     const auth = c.get('auth');
     if (!requireScope(auth, 'write')) return c.json({ error: 'Forbidden' }, 403);
     const body = await c.req.json().catch(() => ({}));
     const csvText = typeof body.csv === 'string' ? body.csv : '';
     if (!csvText.trim()) return c.json({ error: 'CSV content is required' }, 400);
-    const summary = await importDaylioCsv(c.env.DB, auth.userId, csvText);
+    const summary = await importEntriesCsv(c.env.DB, auth.userId, csvText);
     return c.json(summary);
   });
 

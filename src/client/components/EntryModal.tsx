@@ -1,30 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
-import {
-  X,
-  Camera,
-  Mic,
-  Square,
-  Maximize2,
-  Minimize2,
-  Bold,
-  Italic,
-  List,
-  CheckSquare,
-  FileText,
-  MoreHorizontal,
-  Trash2,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Calendar,
-} from 'lucide-react';
+import { X, Bold, Italic, List, CheckSquare } from 'lucide-react';
 import { TIER_ORDER } from '@shared/defaults';
 import { t } from '@shared/i18n';
 import type { Entry, MoodTier } from '@shared/types';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
 import { enqueueOfflineEntry } from '../lib/offlineQueue';
-import { DynamicIcon } from './Icon';
 
 interface EntryModalProps {
   existingEntry?: Entry | null;
@@ -77,7 +58,6 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
   const [fullNoteMode, setFullNoteMode] = useState(Boolean(existingEntry?.noteMarkdown && existingEntry.noteMarkdown.length > 120));
   const [showTemplates, setShowTemplates] = useState(false);
 
-  // Media state
   const [existingAttachments, setExistingAttachments] = useState(existingEntry?.attachments || []);
   const [pendingPhotos, setPendingPhotos] = useState<Array<{ file: File; previewUrl: string }>>([]);
   const [pendingAudios, setPendingAudios] = useState<Array<{ file: File; url: string; duration: number; transcript: string }>>([]);
@@ -120,7 +100,7 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
     const allowed = Math.max(0, 9 - totalPhotosCount);
     const picked = Array.from(files).slice(0, allowed);
     if (files.length > allowed) {
-      showToast('Daylio allows up to 9 photos per entry');
+      showToast('Maximum 9 photos per entry');
     }
     setPendingPhotos((prev) => [
       ...prev,
@@ -180,7 +160,7 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
 
   const handleSave = async () => {
     if (!selectedMoodId) {
-      setError('Please select a mood first');
+      setError('Select a mood first.');
       return;
     }
     setSaving(true);
@@ -203,7 +183,7 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
           clientId: crypto.randomUUID(),
           queuedAt: new Date().toISOString(),
         });
-        showToast('Saved offline — will sync automatically when online');
+        showToast('Saved offline');
         onSaved();
         onClose();
         return;
@@ -224,7 +204,6 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
         savedEntry = res.entry;
       }
 
-      // Upload pending photos
       for (const p of pendingPhotos) {
         const fd = new FormData();
         fd.append('file', p.file);
@@ -232,7 +211,6 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
         await apiFetch(`/api/entries/${savedEntry.id}/attachments`, { method: 'POST', body: fd });
       }
 
-      // Upload pending voice memos
       for (const a of pendingAudios) {
         const fd = new FormData();
         fd.append('file', a.file);
@@ -255,57 +233,54 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
   const activeGroups = activityGroups.filter((g) => !g.archivedAt);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={existingEntry ? 'Edit entry' : t(locale, 'entry.howAreYou')}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+    >
       <div
-        className={`hc-card w-full ${
-          fullNoteMode ? 'sm:max-w-3xl' : 'sm:max-w-xl'
-        } max-h-[94vh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden`}
+        className={`w-full ${
+          fullNoteMode ? 'sm:max-w-2xl' : 'sm:max-w-xl'
+        } max-h-[92vh] flex flex-col bg-[var(--bg-canvas)] text-[var(--ink)] rounded-t-[6px] sm:rounded-[6px] border border-[var(--border)] hc-border overflow-hidden`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <h2 className="text-lg font-bold">
-              {existingEntry ? 'Edit Entry' : t(locale, 'entry.howAreYou')}
-            </h2>
-            <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 dark:text-slate-400">
-              <label className="inline-flex items-center gap-1 cursor-pointer">
-                <Calendar className="w-3.5 h-3.5" />
-                <input
-                  type="date"
-                  value={entryDate}
-                  onChange={(e) => setEntryDate(e.target.value)}
-                  className="bg-transparent focus:outline-none font-medium text-slate-700 dark:text-slate-300"
-                />
-              </label>
-              <label className="inline-flex items-center gap-1 cursor-pointer">
-                <Clock className="w-3.5 h-3.5" />
-                <input
-                  type="time"
-                  value={entryTime}
-                  onChange={(e) => setEntryTime(e.target.value)}
-                  className="bg-transparent focus:outline-none font-medium text-slate-700 dark:text-slate-300"
-                />
-              </label>
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[var(--border)]">
+          <div className="space-y-2">
+            <h2>{existingEntry ? 'Edit entry' : t(locale, 'entry.howAreYou')}</h2>
+            <div className="flex items-center gap-3">
+              <input
+                type="date"
+                aria-label="Entry date"
+                value={entryDate}
+                onChange={(e) => setEntryDate(e.target.value)}
+                className="meta bg-transparent border border-[var(--border)] rounded-[4px] px-2 py-1 text-[var(--ink)]"
+              />
+              <input
+                type="time"
+                aria-label="Entry time"
+                value={entryTime}
+                onChange={(e) => setEntryTime(e.target.value)}
+                className="meta bg-transparent border border-[var(--border)] rounded-[4px] px-2 py-1 text-[var(--ink)]"
+              />
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Close"
+            className="btn-ghost p-1.5"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
-          {/* Step 1: 5 Mood Tiers + Expandable Custom Sub-Moods */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Mood
-              </span>
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          {/* Moods */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">Mood</span>
               {onOpenMoodEditor && (
                 <button
                   type="button"
@@ -313,9 +288,9 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                     onClose();
                     onOpenMoodEditor();
                   }}
-                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] underline underline-offset-2 cursor-pointer"
                 >
-                  Edit Moods
+                  Edit moods
                 </button>
               )}
             </div>
@@ -328,20 +303,25 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                 const isSelected = selectedMood?.tier === tier;
                 const color = tierColors[tier];
                 return (
-                  <div key={tier} className="flex flex-col items-center gap-1">
+                  <div key={tier} className="flex flex-col gap-1">
                     <button
                       type="button"
                       onClick={() => setSelectedMoodId(defMood.id)}
-                      style={{
-                        borderColor: isSelected ? color : undefined,
-                        backgroundColor: isSelected ? `${color}22` : undefined,
-                      }}
-                      className={`w-full py-2.5 px-1 rounded-2xl border-2 flex flex-col items-center gap-1 transition cursor-pointer ${
-                        isSelected ? 'scale-105 shadow-sm' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                      className={`w-full py-2.5 px-1 rounded-[4px] border flex flex-col items-center gap-1.5 transition cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--ink)] bg-[var(--bg-subtle)]'
+                          : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                       }`}
                     >
-                      <span className="text-2xl leading-none">{selectedMood?.tier === tier ? selectedMood.emoji : defMood.emoji}</span>
-                      <span className="text-[11px] font-semibold truncate max-w-full">
+                      <span
+                        style={{ backgroundColor: color }}
+                        className="w-2 h-2 rounded-full"
+                        aria-hidden="true"
+                      />
+                      <span className="text-xl leading-none">
+                        {selectedMood?.tier === tier ? selectedMood.emoji : defMood.emoji}
+                      </span>
+                      <span className="text-xs font-medium truncate max-w-full">
                         {selectedMood?.tier === tier ? selectedMood.name : defMood.name}
                       </span>
                     </button>
@@ -349,10 +329,9 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                       <button
                         type="button"
                         onClick={() => setExpandedTier(expandedTier === tier ? null : tier)}
-                        title="Show custom sub-moods"
-                        className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 cursor-pointer"
+                        className="text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] py-0.5 cursor-pointer"
                       >
-                        <MoreHorizontal className="w-3.5 h-3.5" />
+                        {expandedTier === tier ? 'Less' : `+${customs.length}`}
                       </button>
                     )}
                   </div>
@@ -360,23 +339,19 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
               })}
             </div>
 
-            {/* Expandable custom sub-moods for chosen tier */}
             {expandedTier && (customMoodsByTier.get(expandedTier)?.length ?? 0) > 0 && (
-              <div className="mt-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap gap-2">
+              <div className="pt-2 border-t border-[var(--border)] flex flex-wrap gap-2">
                 {customMoodsByTier.get(expandedTier)!.map((cm) => {
                   const active = cm.id === selectedMoodId;
-                  const color = tierColors[cm.tier];
                   return (
                     <button
                       key={cm.id}
                       type="button"
                       onClick={() => setSelectedMoodId(cm.id)}
-                      style={{
-                        borderColor: active ? color : undefined,
-                        backgroundColor: active ? `${color}25` : undefined,
-                      }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                        active ? '' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[4px] border text-xs font-medium cursor-pointer transition ${
+                        active
+                          ? 'border-[var(--ink)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
+                          : 'border-[var(--border)] text-[var(--ink)] hover:border-[var(--border-strong)]'
                       }`}
                     >
                       <span>{cm.emoji}</span>
@@ -388,32 +363,30 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
             )}
           </div>
 
-          {/* Step 2: Grouped Activities */}
-          <div>
-            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-3">
-              {t(locale, 'entry.whatHaveYouBeenUpTo')} ({selectedActivities.length})
-            </span>
+          {/* Activities */}
+          <div className="space-y-3 border-t border-[var(--border)] pt-5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">{t(locale, 'entry.whatHaveYouBeenUpTo')}</span>
+              {selectedActivities.length > 0 && <span className="meta">{selectedActivities.length}</span>}
+            </div>
 
-            <div className="space-y-3">
+            <div className="divide-y divide-[var(--border)]">
               {activeGroups.map((group) => {
                 const groupActs = activities.filter((a) => a.groupId === group.id && !a.archivedAt);
                 if (groupActs.length === 0) return null;
                 const isCollapsed = collapsedGroups[group.id] ?? group.isCollapsed;
                 return (
-                  <div
-                    key={group.id}
-                    className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3 bg-slate-50/60 dark:bg-slate-800/30"
-                  >
+                  <div key={group.id} className="py-3 first:pt-0">
                     <button
                       type="button"
                       onClick={() => setCollapsedGroups((p) => ({ ...p, [group.id]: !isCollapsed }))}
-                      className="w-full flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+                      className="w-full flex items-center justify-between text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
                     >
                       <span>{group.name}</span>
-                      {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      <span className="font-mono">{isCollapsed ? '+' : '−'}</span>
                     </button>
                     {!isCollapsed && (
-                      <div className="mt-2.5 flex flex-wrap gap-2">
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
                         {groupActs.map((act) => {
                           const active = selectedActivities.includes(act.id);
                           return (
@@ -421,14 +394,13 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                               key={act.id}
                               type="button"
                               onClick={() => toggleActivity(act.id)}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-[4px] text-xs font-medium border transition cursor-pointer ${
                                 active
-                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] border-[var(--btn-primary-bg)]'
+                                  : 'bg-[var(--bg-canvas)] text-[var(--ink)] border-[var(--border)] hover:border-[var(--border-strong)]'
                               }`}
                             >
-                              <DynamicIcon name={act.icon} className="w-3.5 h-3.5" />
-                              <span>{act.name}</span>
+                              {act.name}
                             </button>
                           );
                         })}
@@ -440,10 +412,10 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
             </div>
           </div>
 
-          {/* Step 3: Quick Note / Full Note + Writing Templates */}
-          <div className="space-y-2.5">
+          {/* Note & Templates */}
+          <div className="space-y-3 border-t border-[var(--border)] pt-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <span className="text-sm font-semibold">
                 {fullNoteMode ? t(locale, 'entry.fullNote') : t(locale, 'entry.quickNote')}
               </span>
               <div className="flex items-center gap-2">
@@ -451,13 +423,12 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                   <button
                     type="button"
                     onClick={() => setShowTemplates((s) => !s)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    className="btn-secondary py-1 px-2.5 text-xs"
                   >
-                    <FileText className="w-3.5 h-3.5" />
                     {t(locale, 'entry.templates')}
                   </button>
                   {showTemplates && (
-                    <div className="absolute right-0 mt-1 w-52 z-20 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg py-1">
+                    <div className="absolute right-0 mt-1 w-52 z-20 rounded-[6px] bg-[var(--bg-canvas)] border border-[var(--border)] py-1">
                       {templates.map((tpl) => (
                         <button
                           key={tpl.id}
@@ -469,10 +440,9 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                             setFullNoteMode(true);
                             setShowTemplates(false);
                           }}
-                          className="w-full px-3 py-2 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2 cursor-pointer"
+                          className="w-full px-3 py-2 text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                         >
-                          <DynamicIcon name={tpl.icon} className="w-3.5 h-3.5 text-emerald-500" />
-                          <span className="font-medium">{tpl.name}</span>
+                          {tpl.name}
                         </button>
                       ))}
                     </div>
@@ -481,10 +451,9 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                 <button
                   type="button"
                   onClick={() => setFullNoteMode((f) => !f)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                  className="btn-secondary py-1 px-2.5 text-xs"
                 >
-                  {fullNoteMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-                  {fullNoteMode ? 'Compact' : 'Full Note'}
+                  {fullNoteMode ? 'Compact' : 'Expand'}
                 </button>
               </div>
             </div>
@@ -495,41 +464,41 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                   type="text"
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
-                  placeholder="Entry title (optional)"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Title"
+                  className="field font-medium"
                 />
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <div className="flex items-center gap-1 border-b border-[var(--border)] pb-2">
                   <button
                     type="button"
                     onClick={() => applyMarkdownFormat('**', '**')}
-                    title="Bold"
-                    className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+                    aria-label="Bold"
+                    className="btn-ghost p-1.5"
                   >
-                    <Bold className="w-4 h-4" />
+                    <Bold className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => applyMarkdownFormat('*', '*')}
-                    title="Italic"
-                    className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+                    aria-label="Italic"
+                    className="btn-ghost p-1.5"
                   >
-                    <Italic className="w-4 h-4" />
+                    <Italic className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => applyMarkdownFormat('\n- ')}
-                    title="Bullet list"
-                    className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+                    aria-label="Bullet list"
+                    className="btn-ghost p-1.5"
                   >
-                    <List className="w-4 h-4" />
+                    <List className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => applyMarkdownFormat('\n- [ ] ')}
-                    title="Checklist"
-                    className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+                    aria-label="Checklist"
+                    className="btn-ghost p-1.5"
                   >
-                    <CheckSquare className="w-4 h-4" />
+                    <CheckSquare className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </>
@@ -540,16 +509,15 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
               rows={fullNoteMode ? 7 : 3}
               value={noteMarkdown}
               onChange={(e) => setNoteMarkdown(e.target.value)}
-              placeholder="Add a note about your day..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              placeholder="Write a note…"
+              className="field"
             />
           </div>
 
-          {/* Step 4: Photos (up to 9) & Voice Memos */}
-          <div className="space-y-3">
+          {/* Photos & Voice */}
+          <div className="space-y-3 border-t border-[var(--border)] pt-5">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer">
-                <Camera className="w-4 h-4 text-emerald-500" />
+              <label className="btn-secondary py-1.5 px-3 text-xs">
                 {t(locale, 'entry.addPhoto')} ({totalPhotosCount}/9)
                 <input
                   type="file"
@@ -565,48 +533,46 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                 <button
                   type="button"
                   onClick={startRecording}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                  className="btn-secondary py-1.5 px-3 text-xs"
                 >
-                  <Mic className="w-4 h-4 text-sky-500" />
                   {t(locale, 'entry.recordAudio')}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={stopRecording}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold animate-pulse cursor-pointer"
+                  className="btn-danger py-1.5 px-3 text-xs"
                 >
-                  <Square className="w-3.5 h-3.5 fill-current" />
-                  Stop Recording ({recordSeconds}s)
+                  Stop ({recordSeconds}s)
                 </button>
               )}
             </div>
 
-            {/* Existing & Pending Photos Grid */}
             {(existingAttachments.some((a) => a.kind === 'photo') || pendingPhotos.length > 0) && (
               <div className="grid grid-cols-3 gap-2">
                 {existingAttachments
                   .filter((a) => a.kind === 'photo')
                   .map((photo) => (
-                    <div key={photo.id} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+                    <div key={photo.id} className="relative aspect-square rounded-[4px] overflow-hidden border border-[var(--border)]">
                       <img src={photo.url} alt={photo.filename} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => handleDeleteExistingAttachment(photo.id)}
-                        title="Delete photo"
-                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow cursor-pointer"
+                        aria-label="Delete photo"
+                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] bg-black/75 text-white flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
                 {pendingPhotos.map((p, idx) => (
-                  <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-emerald-400">
+                  <div key={idx} className="relative aspect-square rounded-[4px] overflow-hidden border border-[var(--accent)]">
                     <img src={p.previewUrl} alt={p.file.name} className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => setPendingPhotos((prev) => prev.filter((_, i) => i !== idx))}
-                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow cursor-pointer"
+                      aria-label="Remove photo"
+                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] bg-black/75 text-white flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -615,45 +581,34 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
               </div>
             )}
 
-            {/* Existing & Pending Voice Memos */}
             {existingAttachments
               .filter((a) => a.kind === 'audio')
               .map((audio) => (
-                <div
-                  key={audio.id}
-                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2"
-                >
+                <div key={audio.id} className="space-y-2 border-t border-[var(--border)] pt-3">
                   <div className="flex items-center justify-between gap-2">
                     <audio controls src={audio.url} className="h-8 flex-1" />
                     <button
                       type="button"
                       onClick={() => handleDeleteExistingAttachment(audio.id)}
-                      className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-lg cursor-pointer"
+                      className="btn-ghost text-xs text-[var(--danger)]"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      Remove
                     </button>
                   </div>
-                  {audio.transcript && (
-                    <p className="text-xs text-slate-600 dark:text-slate-400 italic">
-                      Transcript: &ldquo;{audio.transcript}&rdquo;
-                    </p>
-                  )}
+                  {audio.transcript && <p className="text-xs text-[var(--ink-secondary)]">{audio.transcript}</p>}
                 </div>
               ))}
 
             {pendingAudios.map((audio, idx) => (
-              <div
-                key={idx}
-                className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2"
-              >
+              <div key={idx} className="space-y-2 border-t border-[var(--border)] pt-3">
                 <div className="flex items-center justify-between gap-2">
                   <audio controls src={audio.url} className="h-8 flex-1" />
                   <button
                     type="button"
                     onClick={() => setPendingAudios((prev) => prev.filter((_, i) => i !== idx))}
-                    className="p-1.5 text-rose-500 rounded-lg cursor-pointer"
+                    className="btn-ghost text-xs text-[var(--danger)]"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    Remove
                   </button>
                 </div>
                 <input
@@ -664,36 +619,30 @@ export function EntryModal({ existingEntry, defaultDate, onClose, onSaved, onOpe
                       prev.map((item, i) => (i === idx ? { ...item, transcript: e.target.value } : item))
                     )
                   }
-                  placeholder="Optional transcript note (auto-transcribed if Workers AI is enabled)"
-                  className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  placeholder="Transcript (optional)"
+                  className="field text-xs"
                 />
               </div>
             ))}
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
+            <p
+              role="alert"
+              className="text-sm text-[var(--danger-ink)] bg-[var(--danger-subtle)] border border-[var(--danger)] rounded-[4px] px-3 py-2"
+            >
               {error}
-            </div>
+            </p>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/60 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
+        <div className="px-6 py-4 border-t border-[var(--border)] flex items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className="btn-ghost">
             {t(locale, 'action.cancel')}
           </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 cursor-pointer"
-          >
-            {saving ? 'Saving...' : t(locale, 'action.save')}
+          <button type="button" onClick={handleSave} disabled={saving} className="btn-primary px-5">
+            {saving ? 'Saving…' : t(locale, 'action.save')}
           </button>
         </div>
       </div>

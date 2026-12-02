@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../lib/api';
-import { DynamicIcon } from '../Icon';
 
 export function TemplatesManager() {
   const { templates, refreshBootstrap, showToast } = useApp();
@@ -18,69 +16,57 @@ export function TemplatesManager() {
     });
     setName('');
     setBody('');
-    showToast('Writing template saved');
+    showToast('Template saved');
     await refreshBootstrap();
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this writing template?')) return;
+    if (!window.confirm('Delete this template?')) return;
     await apiFetch(`/api/templates/${id}`, { method: 'DELETE' });
     await refreshBootstrap();
   };
 
   return (
-    <div className="space-y-5">
-      <form
-        onSubmit={handleCreate}
-        className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
-      >
-        <h3 className="font-bold text-sm">Create Writing Template</h3>
+    <div className="space-y-8">
+      <form onSubmit={handleCreate} className="space-y-3 border-t border-[var(--border)] hc-border pt-6">
+        <h2>New template</h2>
         <input
           type="text"
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Template name (e.g., Morning Pages, Therapy Prep)"
-          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+          placeholder="Template name"
+          className="field"
         />
         <textarea
           rows={4}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="Markdown prompts, checklists, or headings..."
-          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono"
+          placeholder="Markdown body"
+          className="field font-mono text-xs"
         />
-        <button
-          type="submit"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" /> Save Template
+        <button type="submit" className="btn-primary">
+          Save template
         </button>
       </form>
 
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="divide-y divide-[var(--border)] border-t border-[var(--border)] hc-border">
         {templates.map((tpl) => (
-          <div
-            key={tpl.id}
-            className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-bold text-sm">
-                <DynamicIcon name={tpl.icon} className="w-4 h-4 text-emerald-500" />
-                {tpl.name}
-              </div>
+          <section key={tpl.id} className="py-5 space-y-2.5">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2>{tpl.name}</h2>
               <button
                 type="button"
                 onClick={() => handleDelete(tpl.id)}
-                className="p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--danger)] cursor-pointer"
               >
-                <Trash2 className="w-4 h-4" />
+                Delete
               </button>
             </div>
-            <pre className="text-xs text-slate-600 dark:text-slate-400 whitespace-pre-wrap font-sans bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
+            <pre className="text-sm text-[var(--ink-secondary)] whitespace-pre-wrap font-sans max-w-[68ch]">
               {tpl.bodyMarkdown}
             </pre>
-          </div>
+          </section>
         ))}
       </div>
     </div>

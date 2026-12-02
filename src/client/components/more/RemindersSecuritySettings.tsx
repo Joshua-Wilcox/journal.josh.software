@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Lock, Fingerprint, Smartphone, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../lib/api';
 
@@ -77,7 +76,7 @@ export function RemindersSecuritySettings() {
 
   const handleRegisterPasskey = async () => {
     if (!window.PublicKeyCredential) {
-      showToast('Passkeys / WebAuthn not supported in this browser');
+      showToast('Passkeys are not supported in this browser');
       return;
     }
     try {
@@ -88,7 +87,7 @@ export function RemindersSecuritySettings() {
       const cred = (await navigator.credentials.create({
         publicKey: {
           challenge: new TextEncoder().encode(challenge),
-          rp: { name: 'Daylio Cloud Journal', id: window.location.hostname },
+          rp: { name: 'Journal', id: window.location.hostname },
           user: {
             id: new TextEncoder().encode(user.id),
             name: user.email,
@@ -118,7 +117,7 @@ export function RemindersSecuritySettings() {
       });
       setPasskeys(res.passkeys);
       await refreshBootstrap();
-      showToast('Biometric passkey added');
+      showToast('Passkey added');
     } catch {
       showToast('Passkey registration cancelled');
     }
@@ -126,7 +125,7 @@ export function RemindersSecuritySettings() {
 
   const handleTogglePush = async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      showToast('Web Push is not supported in this browser (on iOS, install to Home Screen first)');
+      showToast('Web Push is not supported in this browser');
       return;
     }
     const reg = await navigator.serviceWorker.ready;
@@ -138,7 +137,7 @@ export function RemindersSecuritySettings() {
       });
       await existing.unsubscribe();
       setPushSubscribed(false);
-      showToast('Push notifications disabled on this device');
+      showToast('Push notifications disabled');
       return;
     }
 
@@ -148,7 +147,7 @@ export function RemindersSecuritySettings() {
       return;
     }
     if (!vapidPublicKey) {
-      showToast('Reminder schedule saved (configure VAPID keys on Cloudflare Worker to enable Web Push delivery)');
+      showToast('Reminder schedule saved (VAPID keys required for push)');
       return;
     }
     const sub = await reg.pushManager.subscribe({
@@ -167,173 +166,157 @@ export function RemindersSecuritySettings() {
   const handleRevokeSession = async (id: string) => {
     await apiFetch(`/api/auth/sessions/${id}`, { method: 'DELETE' });
     setSessions((prev) => prev.filter((s) => s.id !== id));
-    showToast('Device session revoked');
+    showToast('Session revoked');
   };
 
   return (
-    <div className="space-y-5">
-      {/* Daily Reminders & Web Push */}
-      <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+    <div className="space-y-8">
+      {/* Daily Reminder & Push */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-emerald-500" />
-            <h3 className="font-bold text-sm">Daily Check-In Reminder</h3>
-          </div>
+          <h2>Daily reminder</h2>
           <input
             type="checkbox"
+            aria-label="Enable daily reminder"
             checked={settings.reminderEnabled}
             onChange={(e) => updateSettings({ reminderEnabled: e.target.checked })}
-            className="w-5 h-5 accent-emerald-600"
+            className="w-4 h-4"
           />
         </div>
 
         <div className="grid sm:grid-cols-[140px_1fr] gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">Time</label>
+          <div className="space-y-1.5">
+            <label htmlFor="rem-time" className="block text-xs font-medium text-[var(--ink-secondary)]">
+              Time
+            </label>
             <input
+              id="rem-time"
               type="time"
               value={settings.reminderTime}
               onChange={(e) => updateSettings({ reminderTime: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+              className="field"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">Custom Message</label>
+          <div className="space-y-1.5">
+            <label htmlFor="rem-text" className="block text-xs font-medium text-[var(--ink-secondary)]">
+              Message
+            </label>
             <input
+              id="rem-text"
               type="text"
               value={settings.reminderText}
               onChange={(e) => updateSettings({ reminderText: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+              className="field"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="text-xs text-slate-500">
-            Browser Push Notifications (dispatched via Cloudflare Cron Triggers)
-          </div>
+        <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
+          <span className="text-sm text-[var(--ink-secondary)]">Browser push</span>
           <button
             type="button"
             onClick={handleTogglePush}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
-              pushSubscribed
-                ? 'bg-rose-50 dark:bg-rose-950 text-rose-600'
-                : 'bg-emerald-600 text-white'
-            }`}
+            className={pushSubscribed ? 'btn-danger py-1.5 px-3 text-xs' : 'btn-secondary py-1.5 px-3 text-xs'}
           >
-            {pushSubscribed ? 'Disable Push' : 'Enable Push'}
+            {pushSubscribed ? 'Disable push' : 'Enable push'}
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* PIN Lock & Biometric Passkey */}
-      <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      {/* PIN Lock & Passkeys */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-violet-500" />
-            <h3 className="font-bold text-sm">PIN Lock & Biometric Passkey</h3>
-          </div>
+          <h2>PIN lock</h2>
           {user.hasPinLock && (
-            <button
-              type="button"
-              onClick={lockNow}
-              className="px-3 py-1 rounded-lg bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 text-xs font-semibold cursor-pointer"
-            >
-              Lock Now
+            <button type="button" onClick={lockNow} className="btn-secondary py-1 px-2.5 text-xs">
+              Lock now
             </button>
           )}
         </div>
 
-        <form onSubmit={handleSavePin} className="grid sm:grid-cols-[1fr_140px_auto] gap-2">
+        <form onSubmit={handleSavePin} className="grid sm:grid-cols-[1fr_150px_auto] gap-2">
           <input
             type="password"
             inputMode="numeric"
             pattern="\d{4,6}"
             maxLength={6}
+            aria-label="PIN"
             value={pinInput}
             onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
-            placeholder={user.hasPinLock ? 'Enter new 4-6 digit PIN' : 'Set 4-6 digit PIN'}
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+            placeholder={user.hasPinLock ? 'New 4–6 digit PIN' : '4–6 digit PIN'}
+            className="field"
           />
           <select
+            aria-label="Auto-lock timeout"
             value={timeoutMin}
             onChange={(e) => setTimeoutMin(Number(e.target.value))}
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+            className="field text-xs"
           >
             <option value={1}>Auto-lock: 1 min</option>
             <option value={5}>Auto-lock: 5 min</option>
             <option value={15}>Auto-lock: 15 min</option>
-            <option value={0}>Manual lock only</option>
+            <option value={0}>Manual only</option>
           </select>
           <div className="flex gap-2">
-            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
-              {user.hasPinLock ? 'Update PIN' : 'Enable PIN'}
+            <button type="submit" className="btn-primary text-xs">
+              {user.hasPinLock ? 'Update' : 'Enable'}
             </button>
             {user.hasPinLock && (
-              <button
-                type="button"
-                onClick={handleDisablePin}
-                className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950 text-rose-600 text-xs font-semibold cursor-pointer"
-              >
+              <button type="button" onClick={handleDisablePin} className="btn-danger text-xs">
                 Disable
               </button>
             )}
           </div>
         </form>
 
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+        <div className="pt-4 border-t border-[var(--border)] space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <Fingerprint className="w-4 h-4 text-emerald-500" />
-              Face ID / Touch ID / Windows Hello Passkeys ({passkeys.length})
-            </div>
-            <button
-              type="button"
-              onClick={handleRegisterPasskey}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
-            >
-              Add Passkey
+            <h3>Passkeys ({passkeys.length})</h3>
+            <button type="button" onClick={handleRegisterPasskey} className="btn-secondary py-1.5 px-3 text-xs">
+              Add passkey
             </button>
           </div>
-          {passkeys.map((pk) => (
-            <div key={pk.id} className="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-              <span className="truncate">{pk.deviceName}</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await apiFetch(`/api/security/passkeys/${pk.id}`, { method: 'DELETE' });
-                  setPasskeys((prev) => prev.filter((x) => x.id !== pk.id));
-                  await refreshBootstrap();
-                }}
-                className="text-rose-500 p-1 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Multi-Device Active Sessions */}
-      <div className="hc-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center gap-2">
-          <Smartphone className="w-4 h-4 text-sky-500" />
-          <h3 className="font-bold text-sm">Synced Devices ({sessions.length})</h3>
-        </div>
-        <div className="space-y-2">
-          {sessions.map((s) => (
-            <div key={s.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
-              <div className="min-w-0">
-                <div className="font-semibold truncate">
-                  {s.deviceName} {s.isCurrent && <span className="text-emerald-600">(This device)</span>}
+          {passkeys.length > 0 && (
+            <div className="divide-y divide-[var(--border)]">
+              {passkeys.map((pk) => (
+                <div key={pk.id} className="flex items-center justify-between py-2.5 text-sm">
+                  <span className="truncate">{pk.deviceName}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch(`/api/security/passkeys/${pk.id}`, { method: 'DELETE' });
+                      setPasskeys((prev) => prev.filter((x) => x.id !== pk.id));
+                      await refreshBootstrap();
+                    }}
+                    className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    Remove
+                  </button>
                 </div>
-                <div className="text-slate-500">Last active: {s.lastSeenAt.slice(0, 16).replace('T', ' ')} UTC</div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Active Sessions */}
+      <section className="border-t border-[var(--border)] hc-border pt-6 space-y-3">
+        <h2>Devices ({sessions.length})</h2>
+        <div className="divide-y divide-[var(--border)]">
+          {sessions.map((s) => (
+            <div key={s.id} className="flex items-center justify-between gap-4 py-3">
+              <div className="min-w-0">
+                <div className="text-sm font-medium truncate">
+                  {s.deviceName}
+                  {s.isCurrent && <span className="meta text-[var(--accent)]"> · Current</span>}
+                </div>
+                <div className="meta mt-0.5">{s.lastSeenAt.slice(0, 16).replace('T', ' ')} UTC</div>
               </div>
               {!s.isCurrent && (
                 <button
                   type="button"
                   onClick={() => handleRevokeSession(s.id)}
-                  className="text-rose-500 font-semibold px-2 py-1 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-lg cursor-pointer"
+                  className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--danger)] cursor-pointer shrink-0"
                 >
                   Revoke
                 </button>
@@ -341,7 +324,7 @@ export function RemindersSecuritySettings() {
             </div>
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

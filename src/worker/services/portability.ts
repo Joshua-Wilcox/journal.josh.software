@@ -1,4 +1,4 @@
-import { parseDaylioCsv, serializeDaylioCsv, type DaylioCsvRow } from '@shared/csv';
+import { parseEntriesCsv, serializeEntriesCsv, type JournalCsvRow } from '@shared/csv';
 import type { BackupSnapshot, MoodTier } from '@shared/types';
 import { newId } from '../crypto';
 import { listActivities, listActivityGroups } from './activities';
@@ -25,7 +25,7 @@ export async function exportEntriesCsv(
   const moodMap = new Map(moods.map((m) => [m.id, m.name]));
   const actMap = new Map(activities.map((a) => [a.id, a.name]));
 
-  const rows: DaylioCsvRow[] = entries.map((e) => {
+  const rows: JournalCsvRow[] = entries.map((e) => {
     const [y, m, d] = e.entryDate.split('-').map(Number);
     const dt = new Date(Date.UTC(y, m - 1, d));
     return {
@@ -40,7 +40,7 @@ export async function exportEntriesCsv(
     };
   });
 
-  return serializeDaylioCsv(rows);
+  return serializeEntriesCsv(rows);
 }
 
 function inferTierFromMoodName(name: string): MoodTier {
@@ -53,7 +53,7 @@ function inferTierFromMoodName(name: string): MoodTier {
   return 3;
 }
 
-export async function importDaylioCsv(
+export async function importEntriesCsv(
   db: D1Database,
   userId: string,
   csvText: string
@@ -63,7 +63,7 @@ export async function importDaylioCsv(
   createdMoods: number;
   createdActivities: number;
 }> {
-  const rows = parseDaylioCsv(csvText);
+  const rows = parseEntriesCsv(csvText);
   if (rows.length === 0) {
     return { importedCount: 0, skippedDuplicates: 0, createdMoods: 0, createdActivities: 0 };
   }

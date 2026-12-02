@@ -124,24 +124,29 @@ export function createOAuthRouter(): Hono<{ Bindings: Env }> {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Authorize MCP Access</title>
+  <title>Authorize Access — Journal</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; max-width: 420px; width: 100%; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
-    h1 { margin: 0 0 8px; font-size: 20px; }
-    p { color: #94a3b8; font-size: 14px; line-height: 1.5; }
-    .scopes { background: #0f172a; border-radius: 10px; padding: 12px; margin: 16px 0; font-size: 13px; }
-    .actions { display: flex; gap: 10px; margin-top: 20px; }
-    button { flex: 1; padding: 11px 14px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 14px; }
-    .approve { background: #10b981; color: #052e16; }
-    .deny { background: #334155; color: #e2e8f0; }
+    :root { --bg: #ffffff; --fg: #111111; --muted: #525252; --border: #e5e5e5; --subtle: #f5f5f5; --btn-bg: #111111; --btn-fg: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0d0d0d; --fg: #f2f2f2; --muted: #a3a3a3; --border: #262626; --subtle: #171717; --btn-bg: #f2f2f2; --btn-fg: #0d0d0d; }
+    }
+    body { font-family: "IBM Plex Sans", -apple-system, sans-serif; background: var(--bg); color: var(--fg); display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; }
+    .panel { max-width: 400px; width: 100%; border-top: 1px solid var(--border); padding-top: 24px; }
+    h1 { margin: 0 0 12px; font-family: Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.2; }
+    p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+    .scopes { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 12px 0; margin: 16px 0 24px; font-size: 13px; color: var(--muted); }
+    .scopes strong { color: var(--fg); font-weight: 500; }
+    .actions { display: flex; gap: 8px; }
+    button { flex: 1; padding: 10px 14px; border-radius: 4px; font-weight: 500; cursor: pointer; font-size: 14px; }
+    .approve { background: var(--btn-bg); color: var(--btn-fg); border: 1px solid var(--btn-bg); }
+    .deny { background: transparent; color: var(--fg); border: 1px solid var(--border); }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="panel">
     <h1>Authorize ${esc(client.client_name)}</h1>
-    <p>Signed in as <strong>${esc(user?.email ?? '')}</strong>. This MCP client is requesting access to your journal.</p>
-    <div class="scopes"><strong>Requested scopes:</strong> ${esc(scope)}</div>
+    <p>Signed in as <strong>${esc(user?.email ?? '')}</strong>.</p>
+    <div class="scopes"><strong>Scopes:</strong> ${esc(scope)}</div>
     <form method="POST" action="/oauth/authorize">
       <input type="hidden" name="client_id" value="${esc(clientId)}" />
       <input type="hidden" name="redirect_uri" value="${esc(redirectUri)}" />
@@ -151,7 +156,7 @@ export function createOAuthRouter(): Hono<{ Bindings: Env }> {
       <input type="hidden" name="code_challenge_method" value="${esc(codeChallengeMethod)}" />
       <div class="actions">
         <button type="submit" name="decision" value="deny" class="deny">Deny</button>
-        <button type="submit" name="decision" value="approve" class="approve">Allow Access</button>
+        <button type="submit" name="decision" value="approve" class="approve">Allow</button>
       </div>
     </form>
   </div>
