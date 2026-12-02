@@ -231,11 +231,21 @@ async function resolveOAuthClient(db: D1Database, clientId: string): Promise<OAu
   try {
     const res = await fetch(clientId, {
       method: 'GET',
-      redirect: 'error',
-      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'journal-josh-software-oauth/1.0 (+https://journal.josh.software)',
+      },
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return existing?.is_cimd ? existing : null;
+    if (res.status === 410) {
+      return null;
+    }
+    if (res.status !== 200) {
+      console.error('CIMD fetch returned non-200 status', { clientId, status: res.status });
+      const transient = res.status === 404 || res.status === 408 || res.status === 429 || res.status >= 500;
+      return transient && existing?.is_cimd ? existing : null;
+    }
 
     const rawText = await res.text();
     if (rawText.length > CIMD_MAX_BYTES) return null;
@@ -315,7 +325,8 @@ async function resolveOAuthClient(db: D1Database, clientId: string): Promise<OAu
       is_cimd: 1,
       metadata_fetched_at: nowIso,
     };
-  } catch {
+  } catch (err) {
+    console.error('CIMD fetch/resolution error', { clientId, error: err instanceof Error ? err.message : String(err) });
     return existing?.is_cimd ? existing : null;
   }
 }
