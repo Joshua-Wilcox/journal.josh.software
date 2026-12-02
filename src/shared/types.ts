@@ -172,6 +172,17 @@ export interface ApiTokenInfo {
   createdAt: string;
 }
 
+export interface OAuthConnectionInfo {
+  clientId: string;
+  clientName: string;
+  clientUri: string | null;
+  scopes: ScopeName[];
+  connectedAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  isCimd: boolean;
+}
+
 export interface Achievement {
   id: string;
   title: string;

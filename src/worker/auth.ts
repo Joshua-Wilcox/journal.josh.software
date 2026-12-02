@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import type { ApiTokenInfo, ScopeName, UserProfile } from '@shared/types';
+import type { ApiTokenInfo, OAuthConnectionInfo, ScopeName, UserProfile } from '@shared/types';
 import type { Env } from './env';
 import { hashSecret, newId, randomToken, sha256Hex, verifySecret } from './crypto';
 import { seedNewUserData } from './services/seed';
@@ -13,6 +13,8 @@ export interface AuthContext {
   scopes: ScopeName[];
   authType: 'session' | 'api_token' | 'oauth';
   sessionId?: string;
+  oauthClientId?: string;
+  resource?: string | null;
 }
 
 export function hasScope(auth: AuthContext, required: ScopeName): boolean {
@@ -179,14 +181,21 @@ export async function resolveAuth<E extends { Bindings: Env }>(c: Context<E>): P
 
     if (rawToken.startsWith('oat_')) {
       const oauthRow = await db
-        .prepare('SELECT user_id, scope, expires_at FROM oauth_tokens WHERE token_hash = ?')
+        .prepare('SELECT user_id, client_id, scope, expires_at, resource FROM oauth_tokens WHERE token_hash = ?')
         .bind(tokenHash)
-        .first<{ user_id: string; scope: string; expires_at: string }>();
+        .first<{ user_id: string; client_id: string; scope: string; expires_at: string; resource: string | null }>();
       if (!oauthRow || oauthRow.expires_at < nowIso) return null;
+      await db.prepare('UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ?').bind(nowIso, tokenHash).run();
       const scopes = oauthRow.scope
         .split(/\s+/)
         .filter((s): s is ScopeName => ['read', 'write', 'analytics', 'admin'].includes(s));
-      return { userId: oauthRow.user_id, scopes: scopes.length ? scopes : ['read'], authType: 'oauth' };
+      return {
+        userId: oauthRow.user_id,
+        scopes: scopes.length ? scopes : ['read'],
+        authType: 'oauth',
+        oauthClientId: oauthRow.client_id,
+        resource: oauthRow.resource,
+      };
     }
 
     return null;
@@ -271,6 +280,71 @@ export async function listApiTokens(db: D1Database, userId: string): Promise<Api
     expiresAt: r.expires_at,
     createdAt: r.created_at,
   }));
+}
+
+export async function listOAuthConnections(db: D1Database, userId: string): Promise<OAuthConnectionInfo[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT t.client_id,
+              c.client_name,
+              c.client_uri,
+              c.is_cimd,
+              t.scope,
+              t.created_at,
+              t.last_used_at,
+              t.expires_at
+       FROM oauth_tokens t
+       JOIN oauth_clients c ON c.client_id = t.client_id
+       WHERE t.user_id = ?
+       ORDER BY COALESCE(t.last_used_at, t.created_at) DESC`
+    )
+    .bind(userId)
+    .all<{
+      client_id: string;
+      client_name: string;
+      client_uri: string | null;
+      is_cimd: number;
+      scope: string;
+      created_at: string;
+      last_used_at: string | null;
+      expires_at: string;
+    }>();
+
+  const byClient = new Map<string, OAuthConnectionInfo>();
+  for (const r of results) {
+    const parsedScopes = r.scope
+      .split(/\s+/)
+      .filter((s): s is ScopeName => ['read', 'write', 'analytics', 'admin'].includes(s));
+    const existing = byClient.get(r.client_id);
+    if (!existing) {
+      byClient.set(r.client_id, {
+        clientId: r.client_id,
+        clientName: r.client_name,
+        clientUri: r.client_uri,
+        scopes: parsedScopes.length ? parsedScopes : ['read'],
+        connectedAt: r.created_at,
+        lastUsedAt: r.last_used_at,
+        expiresAt: r.expires_at,
+        isCimd: Boolean(r.is_cimd),
+      });
+    } else {
+      const merged = new Set<ScopeName>([...existing.scopes, ...parsedScopes]);
+      existing.scopes = Array.from(merged);
+      if (r.created_at < existing.connectedAt) existing.connectedAt = r.created_at;
+      if (r.last_used_at && (!existing.lastUsedAt || r.last_used_at > existing.lastUsedAt)) {
+        existing.lastUsedAt = r.last_used_at;
+      }
+      if (r.expires_at > existing.expiresAt) existing.expiresAt = r.expires_at;
+    }
+  }
+  return Array.from(byClient.values());
+}
+
+export async function revokeOAuthConnection(db: D1Database, userId: string, clientId: string): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM oauth_tokens WHERE user_id = ? AND client_id = ?').bind(userId, clientId),
+    db.prepare('DELETE FROM oauth_codes WHERE user_id = ? AND client_id = ?').bind(userId, clientId),
+  ]);
 }
 
 export async function setPinLock(

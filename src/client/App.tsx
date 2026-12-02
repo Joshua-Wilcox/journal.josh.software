@@ -31,6 +31,19 @@ function JournalShell() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const returnTo = params.get('returnTo');
+    if (
+      returnTo &&
+      ((returnTo.startsWith('/oauth/') && !returnTo.startsWith('//')) ||
+        returnTo.startsWith(window.location.origin + '/oauth/'))
+    ) {
+      window.location.href = returnTo;
+    }
+  }, [user]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--ink-secondary)] text-sm">
