@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { formatDateDisplay, formatTimeDisplay, getOrderedWeekdays } from '@shared/i18n';
+import { formatDateDisplay, formatTimeDisplay, getOrderedWeekdays, t } from '@shared/i18n';
 import type { Entry, MoodTier } from '@shared/types';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
@@ -19,7 +18,7 @@ export function CalendarView({ refreshSignal, onEditEntry, onNewEntry }: Calenda
 
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth() + 1); // 1..12
+  const [month, setMonth] = useState(today.getMonth() + 1);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(
     `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
@@ -50,6 +49,7 @@ export function CalendarView({ refreshSignal, onEditEntry, onNewEntry }: Calenda
   const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const leadingBlanks = (firstDow - weekStart + 7) % 7;
+  const trailingBlanks = (7 - ((leadingBlanks + daysInMonth) % 7)) % 7;
 
   const monthTitle = new Intl.DateTimeFormat(locale, {
     month: 'long',
@@ -74,37 +74,45 @@ export function CalendarView({ refreshSignal, onEditEntry, onNewEntry }: Calenda
   const selectedEntries = byDate.get(selectedDate) ?? [];
 
   return (
-    <div className="space-y-5">
-      <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
-        <div className="flex items-center justify-between mb-4">
+    <div className="space-y-8">
+      <div className="flex items-baseline justify-between gap-4 flex-wrap">
+        <h1 className="capitalize">{monthTitle}</h1>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Previous month"
+            className="btn-secondary py-1.5 px-3 text-xs"
           >
-            <ChevronLeft className="w-5 h-5" />
+            Prev
           </button>
-          <h2 className="text-lg font-bold capitalize">{monthTitle}</h2>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Next month"
+            className="btn-secondary py-1.5 px-3 text-xs"
           >
-            <ChevronRight className="w-5 h-5" />
+            Next
           </button>
         </div>
+      </div>
 
-        <div className="grid grid-cols-7 gap-1.5 text-center mb-2">
+      {/* Calendar Grid */}
+      <div>
+        <div className="grid grid-cols-7 pb-2">
           {weekdays.map((wd) => (
-            <div key={wd.index} className="text-[11px] font-bold uppercase text-slate-400 py-1">
+            <div key={wd.index} className="meta text-center">
               {wd.short}
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 border-t border-l border-[var(--border)] hc-border">
           {Array.from({ length: leadingBlanks }).map((_, i) => (
-            <div key={`blank-${i}`} />
+            <div
+              key={`blank-${i}`}
+              className="aspect-square border-r border-b border-[var(--border)] bg-[var(--bg-subtle)]/40"
+            />
           ))}
 
           {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -126,88 +134,99 @@ export function CalendarView({ refreshSignal, onEditEntry, onNewEntry }: Calenda
                 key={iso}
                 type="button"
                 onClick={() => setSelectedDate(iso)}
-                style={{
-                  backgroundColor: color ? `${color}28` : undefined,
-                  borderColor: isSelected ? color || '#10b981' : color ? `${color}66` : undefined,
-                }}
-                className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition cursor-pointer ${
+                aria-pressed={isSelected}
+                className={`relative aspect-square p-1.5 sm:p-2 border-r border-b border-[var(--border)] flex flex-col items-start justify-between text-left transition cursor-pointer ${
                   isSelected
-                    ? 'ring-2 ring-emerald-500/40 scale-105'
-                    : color
-                      ? ''
-                      : 'border-transparent hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'bg-[var(--bg-subtle)] outline-2 -outline-offset-2 outline-[var(--ink)] z-10'
+                    : 'bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
-                <span className="text-xs font-semibold">{day}</span>
-                {primaryEmoji && <span className="text-base leading-none mt-0.5">{primaryEmoji}</span>}
-                {dayEntries.length > 1 && (
-                  <span className="text-[9px] font-bold text-slate-500 dark:text-slate-300">
-                    +{dayEntries.length - 1}
-                  </span>
-                )}
+                <div className="w-full flex items-center justify-between">
+                  <span className="font-mono text-xs tabular text-[var(--ink)]">{day}</span>
+                  {color && (
+                    <span
+                      style={{ backgroundColor: color }}
+                      className="w-2 h-2 rounded-full shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div className="w-full flex items-baseline justify-between">
+                  {primaryEmoji ? (
+                    <span className="text-sm leading-none">{primaryEmoji}</span>
+                  ) : (
+                    <span />
+                  )}
+                  {dayEntries.length > 1 && (
+                    <span className="font-mono text-xs text-[var(--ink-secondary)]">+{dayEntries.length - 1}</span>
+                  )}
+                </div>
               </button>
             );
           })}
+
+          {Array.from({ length: trailingBlanks }).map((_, i) => (
+            <div
+              key={`trail-${i}`}
+              className="aspect-square border-r border-b border-[var(--border)] bg-[var(--bg-subtle)]/40"
+            />
+          ))}
         </div>
       </div>
 
-      {/* Selected Day Panel */}
-      <div className="hc-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-bold text-base">{formatDateDisplay(selectedDate, locale)}</h3>
-            <p className="text-xs text-slate-500">
-              {selectedEntries.length} {selectedEntries.length === 1 ? 'entry' : 'entries'}
-            </p>
+      {/* Selected Day Entries */}
+      <section className="space-y-4 border-t border-[var(--border)] hc-border pt-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <h2>{formatDateDisplay(selectedDate, locale)}</h2>
+            <span className="meta">{selectedEntries.length}</span>
           </div>
           <button
             type="button"
             onClick={() => onNewEntry(selectedDate)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+            className="btn-secondary py-1.5 px-3 text-xs"
           >
-            <Plus className="w-3.5 h-3.5" /> Add for Day
+            {t(locale, 'action.newEntry')}
           </button>
         </div>
 
         {selectedEntries.length === 0 ? (
-          <p className="text-sm text-slate-500 py-4 text-center">No memories logged for this date.</p>
+          <p className="text-sm text-[var(--ink-secondary)]">No entries for this day.</p>
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-[var(--border)]">
             {selectedEntries.map((entry) => {
               const mood = moodMap.get(entry.moodId);
-              const color = mood ? tierColors[mood.tier] : '#94a3b8';
+              const color = mood ? tierColors[mood.tier] : '#737373';
               return (
                 <button
                   key={entry.id}
                   type="button"
                   onClick={() => onEditEntry(entry)}
-                  className="w-full text-left p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 flex items-start gap-3 transition cursor-pointer"
+                  className="w-full text-left py-4 hover:bg-[var(--bg-subtle)] px-2 -mx-2 rounded-[4px] transition cursor-pointer space-y-1.5"
                 >
-                  <div
-                    style={{ backgroundColor: `${color}22`, borderColor: color }}
-                    className="w-10 h-10 rounded-xl border flex items-center justify-center text-xl shrink-0"
-                  >
-                    {mood?.emoji || '😐'}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span style={{ color }} className="font-bold text-sm">
-                        {mood?.name}
-                      </span>
-                      <span className="text-xs text-slate-500">{formatTimeDisplay(entry.entryTime, timeFormat)}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        style={{ backgroundColor: color }}
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-base leading-none">{mood?.emoji || '·'}</span>
+                      <span className="font-semibold text-sm text-[var(--ink)]">{mood?.name}</span>
                     </div>
-                    {entry.noteMarkdown && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mt-1">
-                        {entry.noteMarkdown}
-                      </p>
-                    )}
+                    <span className="meta">{formatTimeDisplay(entry.entryTime, timeFormat)}</span>
                   </div>
+                  {entry.noteMarkdown && (
+                    <p className="text-sm text-[var(--ink-secondary)] line-clamp-2 max-w-[68ch]">
+                      {entry.noteMarkdown}
+                    </p>
+                  )}
                 </button>
               );
             })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
